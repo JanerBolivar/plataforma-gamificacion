@@ -58,7 +58,6 @@ export const MatchLobbyPage: React.FC = () => {
 
       // Si la partida paso a IN_PROGRESS
       if (data.match.status === 'IN_PROGRESS') {
-        // Verificar si el usuario forma parte de un equipo
         const myTeam = data.teams.find((t) =>
           t.members.some((m) => m.userId === user?.id)
         );
@@ -72,14 +71,12 @@ export const MatchLobbyPage: React.FC = () => {
           }
           return;
         } else {
-          // El usuario no tenia equipo y fue expulsado al iniciar
-          toast.error('La partida ha iniciado y usted fue retirado por no pertenecer a ningun equipo.');
+          toast.error('La partida ha iniciado y usted fue retirado por no pertenecer a ningún equipo.');
           navigate('/matches');
           return;
         }
       }
 
-      // Si fue cancelada o finalizada
       if (data.match.status === 'CANCELLED' || data.match.status === 'FINISHED') {
         toast.info('La partida ya no se encuentra activa.');
         navigate('/matches');
@@ -88,7 +85,7 @@ export const MatchLobbyPage: React.FC = () => {
 
       setLobby(data);
       if (isInitial) setLoading(false);
-    } catch (err: unknown) {
+    } catch {
       if (isInitial) {
         setError('No fue posible cargar el lobby de la partida.');
         setLoading(false);
@@ -99,7 +96,6 @@ export const MatchLobbyPage: React.FC = () => {
   useEffect(() => {
     fetchLobbyData(true);
 
-    // Polling cada 3 segundos
     pollingRef.current = setInterval(() => {
       fetchLobbyData(false);
     }, 3000);
@@ -109,7 +105,6 @@ export const MatchLobbyPage: React.FC = () => {
     };
   }, [fetchLobbyData]);
 
-  // Identificar el equipo actual del usuario
   const myCurrentTeam = lobby?.teams.find((t) =>
     t.members.some((m) => m.userId === user?.id)
   );
@@ -166,11 +161,11 @@ export const MatchLobbyPage: React.FC = () => {
     if (!matchId) return;
     try {
       await matchService.inviteToTeam(matchId, teamId, inviteeId);
-      toast.success('Invitacion enviada correctamente.');
+      toast.success('Invitación enviada correctamente.');
       fetchLobbyData(false);
     } catch (err: unknown) {
       if (err instanceof Error) toast.error(err.message);
-      else toast.error('Error al enviar la invitacion.');
+      else toast.error('Error al enviar la invitación.');
     }
   };
 
@@ -179,14 +174,14 @@ export const MatchLobbyPage: React.FC = () => {
     try {
       await matchService.respondInvitation(matchId, invitationId, action);
       if (action === 'ACCEPT') {
-        toast.success('Invitacion aceptada. Ha ingresado al equipo.');
+        toast.success('Invitación aceptada. Ha ingresado al equipo.');
       } else {
-        toast.info('Invitacion rechazada.');
+        toast.info('Invitación rechazada.');
       }
       fetchLobbyData(false);
     } catch (err: unknown) {
       if (err instanceof Error) toast.error(err.message);
-      else toast.error('Error al responder la invitacion.');
+      else toast.error('Error al responder la invitación.');
     }
   };
 
@@ -221,7 +216,7 @@ export const MatchLobbyPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="text-center py-24 text-sm text-slate-500">
+      <div className="text-center py-24 text-xs text-muted-foreground">
         Cargando sala de espera...
       </div>
     );
@@ -230,7 +225,7 @@ export const MatchLobbyPage: React.FC = () => {
   if (error || !lobby) {
     return (
       <div className="space-y-4 max-w-lg mx-auto py-12 text-center">
-        <p className="text-sm text-red-600">{error || 'Partida no encontrada.'}</p>
+        <p className="text-sm text-destructive">{error || 'Partida no encontrada.'}</p>
         <Button variant="outline" size="sm" onClick={() => navigate('/matches')} className="gap-2">
           <ArrowLeft className="w-4 h-4" />
           Volver a partidas
@@ -246,33 +241,33 @@ export const MatchLobbyPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Boton para regresar y Encabezado principal */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+      {/* Encabezado principal */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate('/matches')}
-              className="h-8 px-2 text-xs gap-1"
+              className="h-8 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Lobby
             </Button>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
               {lobby.match.name}
             </h1>
-            <Badge variant="outline" className="border-amber-400 text-amber-600 text-xs gap-1">
+            <Badge variant="warning" className="text-xs gap-1">
               <Clock className="w-3 h-3" />
               En espera
             </Badge>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             Creada por {lobby.match.creator.firstName} {lobby.match.creator.lastName} ({lobby.match.creator.email})
           </p>
         </div>
 
-        {/* Acciones principales del encabezado */}
+        {/* Acciones principales */}
         <div className="flex items-center gap-2 flex-wrap">
           {isUserUnassigned && canCreateMoreTeams && (
             <Button
@@ -282,7 +277,7 @@ export const MatchLobbyPage: React.FC = () => {
                 setTeamError(null);
                 setIsTeamModalOpen(true);
               }}
-              className="gap-1.5 text-xs"
+              className="gap-1.5 text-xs h-8"
             >
               <Plus className="w-3.5 h-3.5" />
               Crear equipo
@@ -293,7 +288,7 @@ export const MatchLobbyPage: React.FC = () => {
             size="sm"
             variant="outline"
             onClick={handleLeaveMatch}
-            className="gap-1.5 text-xs text-red-600 hover:text-red-700"
+            className="gap-1.5 text-xs h-8 text-destructive hover:text-destructive"
           >
             <LogOut className="w-3.5 h-3.5" />
             Salir de la partida
@@ -304,11 +299,7 @@ export const MatchLobbyPage: React.FC = () => {
               size="sm"
               onClick={handleStartMatch}
               disabled={!canStartMatch}
-              className={`gap-1.5 text-xs text-white ${
-                canStartMatch
-                  ? 'bg-emerald-600 hover:bg-emerald-700'
-                  : 'bg-slate-400 dark:bg-slate-700 opacity-60 cursor-not-allowed'
-              }`}
+              className="gap-1.5 text-xs h-8"
               title={
                 !canStartMatch
                   ? 'Se requieren al menos 2 equipos con integrantes para iniciar la partida'
@@ -322,45 +313,45 @@ export const MatchLobbyPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Alerta de requisito minimo de equipos para iniciar la partida */}
+      {/* Alerta de requisito minimo de equipos */}
       {isCreatorOrStaff && !canStartMatch && (
-        <Alert className="border-amber-400 bg-amber-50 dark:bg-amber-950/40">
-          <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-          <AlertTitle className="text-sm font-semibold text-amber-900 dark:text-amber-300">
+        <Alert className="rounded-xl border-border bg-card">
+          <AlertCircle className="h-4 w-4 text-amber-500" />
+          <AlertTitle className="text-sm font-semibold">
             Requisito para iniciar la partida
           </AlertTitle>
-          <AlertDescription className="text-xs text-amber-800 dark:text-amber-400 mt-1">
-            Se requiere un mínimo de 2 equipos con al menos un integrante cada uno para iniciar la partida (Equipos listos: {teamsWithMembersCount}/2).
+          <AlertDescription className="text-xs text-muted-foreground mt-1">
+            Se requiere un mínimo de 2 equipos con al menos un integrante cada uno para iniciar la partida (Equipos listos: <span className="font-semibold text-foreground tabular-nums">{teamsWithMembersCount}/2</span>).
           </AlertDescription>
         </Alert>
       )}
 
-      {/* Notificaciones de invitaciones pendientes para el usuario */}
+      {/* Notificaciones de invitaciones pendientes */}
       {lobby.myPendingInvitations.length > 0 && (
-        <Alert className="border-blue-400 bg-blue-50 dark:bg-blue-950/40">
-          <Mail className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <AlertTitle className="text-sm font-semibold text-blue-900 dark:text-blue-300">
+        <Alert className="rounded-xl border-border bg-card">
+          <Mail className="h-4 w-4 text-foreground" />
+          <AlertTitle className="text-sm font-semibold">
             Invitaciones de equipo recibidas
           </AlertTitle>
           <AlertDescription className="space-y-2 mt-2">
             {lobby.myPendingInvitations.map((inv) => (
               <div
                 key={inv.id}
-                className="flex items-center justify-between gap-4 p-2.5 rounded-lg bg-white dark:bg-slate-900 border text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg bg-muted/40 border border-border text-xs"
               >
-                <div>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                <div className="text-muted-foreground">
+                  <span className="font-semibold text-foreground">
                     {inv.inviter.firstName} {inv.inviter.lastName}
                   </span>{' '}
                   le ha invitado a unirse al equipo{' '}
-                  <span className="font-bold text-primary">{inv.team.name}</span>.
+                  <span className="font-semibold text-foreground">{inv.team.name}</span>.
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => handleRespondInvitation(inv.id, 'REJECT')}
-                    className="h-7 px-2 text-xs gap-1 border-red-300 text-red-600 hover:bg-red-50"
+                    className="h-7 px-2.5 text-xs gap-1 text-destructive hover:text-destructive"
                   >
                     <X className="w-3 h-3" />
                     Rechazar
@@ -368,7 +359,7 @@ export const MatchLobbyPage: React.FC = () => {
                   <Button
                     size="sm"
                     onClick={() => handleRespondInvitation(inv.id, 'ACCEPT')}
-                    className="h-7 px-2 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="h-7 px-2.5 text-xs gap-1"
                   >
                     <Check className="w-3 h-3" />
                     Aceptar
@@ -380,28 +371,30 @@ export const MatchLobbyPage: React.FC = () => {
         </Alert>
       )}
 
-      {/* Distribucion en 2 columnas: Equipos (Centro) y Participantes sin equipo (Lateral) */}
+      {/* Distribucion en 2 columnas */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Columna Principal: Cuadrícula de Equipos */}
+        {/* Columna Principal: Equipos */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold flex items-center gap-2 text-slate-800 dark:text-slate-200">
-              <Shield className="w-4 h-4 text-primary" />
+            <h2 className="text-sm font-semibold flex items-center gap-2 text-foreground">
+              <Shield className="w-4 h-4 text-muted-foreground" />
               Equipos de la Partida ({teamsCount} / {lobby.match.maxTeams})
             </h2>
-            <span className="text-xs text-slate-500">
-              Maximo {lobby.match.maxTeamMembers} integrantes por equipo
+            <span className="text-xs text-muted-foreground">
+              Máximo {lobby.match.maxTeamMembers} integrantes por equipo
             </span>
           </div>
 
           {lobby.teams.length === 0 ? (
-            <Card className="border-dashed">
+            <Card className="rounded-xl border-dashed border-border bg-card">
               <CardContent className="flex flex-col items-center justify-center py-12 text-center space-y-2">
-                <Shield className="w-8 h-8 text-slate-300" />
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                  Aun no hay equipos creados
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Shield className="w-5 h-5" />
+                </div>
+                <p className="text-sm font-medium text-foreground">
+                  Aún no hay equipos creados
                 </p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted-foreground">
                   Cree un equipo para organizar a los participantes de la partida.
                 </p>
               </CardContent>
@@ -416,18 +409,18 @@ export const MatchLobbyPage: React.FC = () => {
                 return (
                   <Card
                     key={team.id}
-                    className={`flex flex-col justify-between shadow-sm transition-all ${
-                      isMyTeam ? 'border-primary ring-1 ring-primary' : ''
+                    className={`rounded-xl flex flex-col justify-between bg-card shadow-sm transition-all ${
+                      isMyTeam ? 'border-primary ring-1 ring-primary' : 'border-border'
                     }`}
                   >
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="text-base font-semibold truncate">
+                        <CardTitle className="text-base font-semibold tracking-tight truncate">
                           {team.name}
                         </CardTitle>
                         <Badge
                           variant={isFull ? 'destructive' : isMyTeam ? 'default' : 'outline'}
-                          className="text-xs"
+                          className="text-xs tabular-nums"
                         >
                           {team.members.length} / {lobby.match.maxTeamMembers}
                         </Badge>
@@ -442,15 +435,15 @@ export const MatchLobbyPage: React.FC = () => {
                         {team.members.map((member) => (
                           <div
                             key={member.participantId}
-                            className="flex items-center justify-between text-xs py-1 px-2 rounded bg-slate-50 dark:bg-slate-900"
+                            className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-md border border-border bg-muted/40"
                           >
-                            <span className="font-medium truncate">
+                            <span className="font-medium text-foreground truncate">
                               {member.firstName} {member.lastName}
                               {member.userId === user?.id && (
-                                <span className="ml-1 text-primary font-bold">(Tú)</span>
+                                <span className="ml-1.5 text-[11px] text-muted-foreground font-normal">(Tú)</span>
                               )}
                             </span>
-                            <span className="text-[10px] text-slate-400 font-mono">
+                            <span className="text-[10px] text-muted-foreground font-mono">
                               {member.role}
                             </span>
                           </div>
@@ -458,13 +451,13 @@ export const MatchLobbyPage: React.FC = () => {
                       </div>
                     </CardContent>
 
-                    <CardFooter className="pt-2 border-t">
+                    <CardFooter className="pt-3 border-t border-border">
                       {isMyTeam ? (
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleLeaveTeam(team.id)}
-                          className="w-full text-xs text-red-600 hover:text-red-700"
+                          className="w-full h-8 text-xs text-destructive hover:text-destructive"
                         >
                           Salir del equipo
                         </Button>
@@ -474,7 +467,7 @@ export const MatchLobbyPage: React.FC = () => {
                           variant="outline"
                           disabled={!canJoinThisTeam}
                           onClick={() => handleJoinTeam(team.id)}
-                          className="w-full text-xs"
+                          className="w-full h-8 text-xs"
                         >
                           {isFull ? 'Equipo lleno' : 'Unirse a este equipo'}
                         </Button>
@@ -489,25 +482,25 @@ export const MatchLobbyPage: React.FC = () => {
 
         {/* Panel Lateral Derecho: Participantes Sin Equipo */}
         <div className="space-y-4">
-          <Card className="shadow-sm">
-            <CardHeader className="pb-3">
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="pb-3 border-b border-border">
               <CardTitle className="text-sm font-semibold flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-slate-500" />
+                  <Users className="w-4 h-4 text-muted-foreground" />
                   Usuarios sin equipo
                 </span>
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="outline" className="text-xs tabular-nums">
                   {lobby.unassignedParticipants.length}
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs">
-                Participantes en la sala que aun no eligen equipo.
+                Participantes en la sala que aún no eligen equipo.
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="space-y-2 max-h-[480px] overflow-y-auto">
+            <CardContent className="pt-4 space-y-2 max-h-[480px] overflow-y-auto">
               {lobby.unassignedParticipants.length === 0 ? (
-                <p className="text-center py-6 text-xs text-slate-400">
+                <p className="text-center py-6 text-xs text-muted-foreground">
                   Todos los participantes tienen equipo asignado.
                 </p>
               ) : (
@@ -521,14 +514,14 @@ export const MatchLobbyPage: React.FC = () => {
                   return (
                     <div
                       key={p.participantId}
-                      className="flex items-center justify-between p-2 rounded-lg border text-xs bg-white dark:bg-slate-900"
+                      className="flex items-center justify-between p-2.5 rounded-lg border border-border text-xs bg-muted/30"
                     >
                       <div className="truncate mr-2">
-                        <span className="font-medium text-slate-900 dark:text-slate-100">
+                        <span className="font-medium text-foreground">
                           {p.firstName} {p.lastName}
                         </span>
-                        {isSelf && <span className="ml-1 text-primary font-bold">(Tú)</span>}
-                        <div className="text-[10px] text-slate-400 font-mono truncate">
+                        {isSelf && <span className="ml-1 text-muted-foreground">(Tú)</span>}
+                        <div className="text-[10px] text-muted-foreground font-mono truncate">
                           {p.email}
                         </div>
                       </div>
@@ -538,7 +531,7 @@ export const MatchLobbyPage: React.FC = () => {
                           size="sm"
                           variant="outline"
                           onClick={() => handleInviteUser(myCurrentTeam.id, p.userId)}
-                          className="h-7 px-2 text-xs gap-1"
+                          className="h-7 px-2.5 text-xs gap-1 shrink-0"
                           title="Invitar a mi equipo"
                         >
                           <UserPlus className="w-3 h-3" />
@@ -556,35 +549,37 @@ export const MatchLobbyPage: React.FC = () => {
 
       {/* Modal para creacion de equipo */}
       <Dialog open={isTeamModalOpen} onOpenChange={setIsTeamModalOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md rounded-xl">
           <DialogHeader>
-            <DialogTitle>Crear Nuevo Equipo</DialogTitle>
-            <DialogDescription>
-              Ingrese el nombre del equipo. Usted sera asignado a el automaticamente.
+            <DialogTitle className="text-lg font-semibold tracking-tight">Crear Nuevo Equipo</DialogTitle>
+            <DialogDescription className="text-xs">
+              Ingrese el nombre del equipo. Usted será asignado a él automáticamente.
             </DialogDescription>
           </DialogHeader>
 
           {teamError && (
-            <div className="rounded-md bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/50 p-3 text-xs text-red-700 dark:text-red-300">
-              {teamError}
-            </div>
+            <Alert variant="destructive" className="text-xs">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{teamError}</AlertDescription>
+            </Alert>
           )}
 
-          <div className="space-y-3 py-2">
+          <div className="space-y-2 py-2">
             <Label htmlFor="team-name" className="text-xs">Nombre del Equipo</Label>
             <Input
               id="team-name"
               placeholder="Ej. Los Exploradores"
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
+              className="h-9 text-xs"
             />
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setIsTeamModalOpen(false)} disabled={teamActionLoading}>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsTeamModalOpen(false)} disabled={teamActionLoading}>
               Cancelar
             </Button>
-            <Button onClick={handleCreateTeam} disabled={teamActionLoading}>
+            <Button size="sm" onClick={handleCreateTeam} disabled={teamActionLoading}>
               {teamActionLoading ? 'Creando...' : 'Crear Equipo'}
             </Button>
           </DialogFooter>

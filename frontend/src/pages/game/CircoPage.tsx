@@ -19,6 +19,7 @@ import {
   GameCoordinatesHUD,
   GameHelpBarHUD,
   GameTimerHUD,
+  GameFpsHUD,
   MapEditorPanel,
 } from '../../components/game/hud';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
@@ -948,6 +949,9 @@ export const CircoPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Indicador de FPS en esquina superior izquierda */}
+      {!loadingAssets && <GameFpsHUD />}
 
       {/* Temporizador Superior Central con Fase y Turno */}
       {!loadingAssets && (

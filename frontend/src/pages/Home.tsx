@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import {
   Gamepad2,
   BookOpen,
@@ -22,76 +24,234 @@ import {
   School,
   Flame,
   Award,
+  ArrowUpRight,
 } from 'lucide-react';
+
+const GAME_FLOW_STEPS = [
+  {
+    num: '01',
+    badge: 'Paso 1 · Lobby',
+    badgeVariant: 'secondary' as const,
+    shortTitle: 'Crear Partida y Equipos',
+    title: 'Creación de Partida y Conformación de Equipos',
+    description:
+      'Todo inicia en el Lobby de Partidas: un creador configura la sala (entre 2 y 6 equipos) mientras los participantes eligen su avatar 3D, crean escuadras o envían invitaciones.',
+    bullets: [
+      'Configuración flexible de salas para 2 a 6 equipos colaborativos.',
+      'Sistema de invitaciones en tiempo real para asignar integrantes sin equipo.',
+      'Validación automática de mínimo 2 equipos listos antes de iniciar.',
+    ],
+  },
+  {
+    num: '02',
+    badge: 'Paso 2 · Etapa 1',
+    badgeVariant: 'success' as const,
+    shortTitle: 'La Isla del Pantano',
+    title: 'Exploración en La Isla del Pantano',
+    description:
+      'Al iniciar la partida, los equipos ingresan a un escenario exterior de 600m² rodeado de agua y niebla crepuscular para recolectar tarjetas clave de Océano Azul y Rojo.',
+    bullets: [
+      'Avatares humanoides con animaciones fluidas (caminar, correr, saltar).',
+      'Físicas precisas con colisiones BVH y prevención de caídas al agua.',
+      'Activación del portal de teletransporte al completar las tarjetas del equipo.',
+    ],
+  },
+  {
+    num: '03',
+    badge: 'Paso 3 · Etapa 2',
+    badgeVariant: 'warning' as const,
+    shortTitle: 'La Carpa del Circo',
+    title: 'Desafío por Turnos en El Circo',
+    description:
+      'Dentro de la carpa circense, el representante de cada equipo reclama un atril (1 al 6). Por turnos giran la ruleta central para avanzar en el tablero.',
+    bullets: [
+      'Cartas Pregunta y retos Adivínalo con deliberación grupal cronometrada.',
+      'Tiburones Rojos y Azules que modifican oportunidades y estrategias de turno.',
+      'La meta otorga 1 oportunidad adicional hasta alcanzar las 3 de la victoria.',
+    ],
+  },
+  {
+    num: '04',
+    badge: 'Paso 4 · Premiación',
+    badgeVariant: 'default' as const,
+    shortTitle: 'La Tarima de Campeones',
+    title: 'Teletransportación a la Tarima de Campeones',
+    description:
+      'Cuando un equipo completa las 3 oportunidades (o lidera el marcador al agotarse el tiempo), todos los jugadores son teletransportados a la isla flotante de premiación.',
+    bullets: [
+      'El equipo ganador aparece sobre el escenario central rodeado de confeti.',
+      'Los demás participantes observan la celebración desde la plaza exterior.',
+      'Cuenta regresiva de celebración sincronizada en tiempo real para toda la sala.',
+    ],
+  },
+  {
+    num: '05',
+    badge: 'Paso 5 · Cierre',
+    badgeVariant: 'outline' as const,
+    shortTitle: 'Historial y Resultados',
+    title: 'Finalización, Podio e Historial de Partida',
+    description:
+      'Al concluir la premiación, la partida cierra automáticamente y persiste toda la trazabilidad para consulta de estudiantes y docentes.',
+    bullets: [
+      'Registro automático en la pestaña Historial de Participación del Lobby.',
+      'Detalle completo de podio, puntajes, oportunidades y casilla alcanzada.',
+      'Duración total de la sesión e integrantes de cada equipo participante.',
+    ],
+  },
+];
 
 export const Home: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
+  const worldSectionRef = useRef<HTMLElement>(null);
+  const stageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [visibleStages, setVisibleStages] = useState<boolean[]>(() =>
+    GAME_FLOW_STEPS.map(() => false)
+  );
+  const [activeStage, setActiveStage] = useState<number>(0);
+
+  useEffect(() => {
+    let rafId = 0;
+
+    const updateScrollProgress = () => {
+      const section = worldSectionRef.current;
+      if (!section) return;
+      const rect = section.getBoundingClientRect();
+      const viewportHeight = window.innerHeight || 800;
+      const totalDistance = rect.height + viewportHeight * 0.25;
+      const current = viewportHeight * 0.65 - rect.top;
+      const clamped = Math.max(0, Math.min(1, current / Math.max(1, totalDistance)));
+      setScrollProgress(clamped);
+
+      // Determina la etapa mas cercana al centro visual del viewport
+      let closestIdx = 0;
+      let minDistance = Infinity;
+      const focusY = viewportHeight * 0.45;
+      stageRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const elRect = el.getBoundingClientRect();
+        const elCenter = elRect.top + elRect.height / 2;
+        const dist = Math.abs(elCenter - focusY);
+        if (dist < minDistance) {
+          minDistance = dist;
+          closestIdx = idx;
+        }
+      });
+      setActiveStage(closestIdx);
+    };
+
+    const onScroll = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(updateScrollProgress);
+    };
+
+    updateScrollProgress();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const idxAttr = entry.target.getAttribute('data-stage-index');
+          if (idxAttr === null) return;
+          const idx = parseInt(idxAttr, 10);
+          if (entry.isIntersecting) {
+            setVisibleStages((prev) => {
+              if (prev[idx]) return prev;
+              const next = [...prev];
+              next[idx] = true;
+              return next;
+            });
+          }
+        });
+      },
+      { threshold: 0.2, rootMargin: '0px 0px -8% 0px' }
+    );
+
+    stageRefs.current.forEach((el) => {
+      if (el) observer.observe(el);
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      observer.disconnect();
+    };
+  }, []);
+
+  const scrollToStage = (index: number) => {
+    stageRefs.current[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-cyan-500 selection:text-white">
-      {/* 1. Header / Navbar Superior */}
-      <header className="sticky top-0 z-50 backdrop-blur-md bg-slate-950/80 border-b border-slate-800/80 px-4 sm:px-8 py-3.5 transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+    <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-primary selection:text-primary-foreground">
+      {/* 1. Navbar Superior estilo shadcn */}
+      <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <div className="max-w-7xl mx-auto flex h-14 items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-gradient-to-tr from-cyan-600 to-blue-500 rounded-xl text-white shadow-lg shadow-cyan-500/20">
-              <Gamepad2 className="w-5 h-5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Gamepad2 className="h-4 w-4" />
             </div>
-            <div>
-              <span className="font-bold text-base sm:text-lg tracking-tight text-white block leading-none">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-sm tracking-tight text-foreground">
                 Blue Ocean Frontier
               </span>
-              <span className="text-[10px] sm:text-xs text-cyan-400 font-medium">
-                Plataforma de Gamificación Educativa
-              </span>
+              <Badge variant="outline" className="hidden sm:inline-flex text-[10px] font-normal text-muted-foreground">
+                UNIAMAZONIA &bull; GEMA
+              </Badge>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs text-slate-300 font-medium">
-            <a href="#proyecto" className="hover:text-cyan-400 transition-colors">
+          <nav className="hidden md:flex items-center gap-6 text-sm text-muted-foreground font-medium">
+            <a href="#proyecto" className="hover:text-foreground transition-colors">
               El Proyecto
             </a>
-            <a href="#alianza" className="hover:text-cyan-400 transition-colors">
-              Alianza & Laboratorio
+            <a href="#alianza" className="hover:text-foreground transition-colors">
+              Alianza
             </a>
-            <a href="#metodologia" className="hover:text-cyan-400 transition-colors">
-              Estrategia del Océano Azul
+            <a href="#metodologia" className="hover:text-foreground transition-colors">
+              Metodología
             </a>
-            <a href="#mundo3d" className="hover:text-cyan-400 transition-colors">
-              Escenarios 3D
+            <a href="#mundo3d" className="hover:text-foreground transition-colors">
+              Cómo se Juega
             </a>
-            <a href="#tecnologia" className="hover:text-cyan-400 transition-colors">
+            <a href="#tecnologia" className="hover:text-foreground transition-colors">
               Tecnología
             </a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Separator orientation="vertical" className="h-4 mx-1 hidden sm:block" />
             {user ? (
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
-                  onClick={() => navigate('/matches')}
-                  className="bg-cyan-600 hover:bg-cyan-500 text-white gap-1.5 text-xs shadow-md shadow-cyan-600/25 font-semibold"
+                  variant="outline"
+                  onClick={() => navigate('/welcome')}
+                  className="hidden sm:inline-flex text-xs h-8"
                 >
-                  <Gamepad2 className="w-4 h-4" />
-                  Ir al Lobby
+                  Mi Avatar
                 </Button>
                 <Button
                   size="sm"
-                  variant="outline"
-                  onClick={() => navigate('/welcome')}
-                  className="border-slate-700 hover:bg-slate-800 text-slate-200 text-xs gap-1.5 hidden sm:flex"
+                  onClick={() => navigate('/matches')}
+                  className="gap-1.5 text-xs h-8 font-medium"
                 >
-                  Mi Avatar
+                  <Gamepad2 className="w-3.5 h-3.5" />
+                  Ir al Lobby
                 </Button>
               </div>
             ) : (
               <Button
                 size="sm"
                 onClick={() => navigate('/login')}
-                className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white gap-1.5 text-xs font-semibold shadow-md shadow-cyan-500/20"
+                className="gap-1.5 text-xs h-8 font-medium"
               >
-                <LogIn className="w-4 h-4" />
+                <LogIn className="w-3.5 h-3.5" />
                 Iniciar Sesión
               </Button>
             )}
@@ -100,32 +260,31 @@ export const Home: React.FC = () => {
       </header>
 
       {/* 2. Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-20 sm:pt-20 sm:pb-28 border-b border-slate-900 bg-radial-gradient">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-cyan-900/20 via-slate-950 to-slate-950 -z-10" />
+      <section className="relative border-b border-border py-16 sm:py-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-950/80 border border-cyan-800/60 text-cyan-300 text-xs font-medium backdrop-blur-md shadow-inner">
-            <School className="w-3.5 h-3.5 text-cyan-400" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-3.5 py-1 text-xs font-medium text-muted-foreground">
+            <School className="w-3.5 h-3.5 text-foreground" />
             <span>Universidad de la Amazonia &bull; Laboratorio de Lúdica GEMA</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-tight sm:leading-none">
-            Blue Ocean Frontier: <br />
-            <span className="bg-gradient-to-r from-cyan-400 via-sky-300 to-blue-500 bg-clip-text text-transparent">
-              "Crea tu propio océano"
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-foreground max-w-4xl mx-auto leading-[1.1]">
+            Blue Ocean Frontier:{' '}
+            <span className="text-muted-foreground font-semibold block sm:inline">
+              &ldquo;Crea tu propio océano&rdquo;
             </span>
           </h1>
 
-          <p className="text-sm sm:text-lg text-slate-400 max-w-3xl mx-auto leading-relaxed">
+          <p className="text-sm sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
             Plataforma virtual inmersiva en tres dimensiones para la apropiación dinámica de la{' '}
-            <strong className="text-slate-200 font-semibold">Estrategia del Océano Azul</strong>, formulación de modelos de negocio innovadores y evaluación cooperativa de competencias en tiempo real.
+            <strong className="text-foreground font-medium">Estrategia del Océano Azul</strong>, formulación de modelos de negocio innovadores y evaluación cooperativa en tiempo real.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             {user ? (
               <Button
                 size="lg"
                 onClick={() => navigate('/matches')}
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-7 gap-2 shadow-xl shadow-cyan-500/25 text-sm"
+                className="h-10 px-6 gap-2 text-sm font-medium"
               >
                 Acceder al Lobby de Partidas
                 <ArrowRight className="w-4 h-4" />
@@ -134,91 +293,129 @@ export const Home: React.FC = () => {
               <Button
                 size="lg"
                 onClick={() => navigate('/login')}
-                className="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold px-7 gap-2 shadow-xl shadow-cyan-500/25 text-sm"
+                className="h-10 px-6 gap-2 text-sm font-medium"
               >
                 Ingresar a la Plataforma
                 <LogIn className="w-4 h-4" />
               </Button>
             )}
-            <a href="#metodologia">
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-slate-200 text-sm font-medium gap-2"
-              >
-                <BookOpen className="w-4 h-4 text-cyan-400" />
+            <Button size="lg" variant="outline" asChild className="h-10 px-6 text-sm font-medium">
+              <a href="#metodologia" className="gap-2">
+                <BookOpen className="w-4 h-4" />
                 Explorar Metodología
-              </Button>
-            </a>
+              </a>
+            </Button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto pt-10 text-left">
-            <div className="p-3.5 rounded-xl border border-slate-800/80 bg-slate-900/40">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold block">Modalidad</span>
-              <span className="text-sm font-bold text-cyan-300">Multijugador Virtual</span>
-            </div>
-            <div className="p-3.5 rounded-xl border border-slate-800/80 bg-slate-900/40">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold block">Capacidad</span>
-              <span className="text-sm font-bold text-sky-300">Hasta 6 Equipos</span>
-            </div>
-            <div className="p-3.5 rounded-xl border border-slate-800/80 bg-slate-900/40">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold block">Escuadras</span>
-              <span className="text-sm font-bold text-blue-300">6 Usuarios por Equipo</span>
-            </div>
-            <div className="p-3.5 rounded-xl border border-slate-800/80 bg-slate-900/40">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold block">Motor</span>
-              <span className="text-sm font-bold text-teal-300">Three.js 3D & Colyseus</span>
-            </div>
+          {/* KPI Cards estilo shadcn/blocks */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl mx-auto pt-10 text-left">
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+                <span className="text-xs font-medium text-muted-foreground">Modalidad</span>
+                <Badge variant="outline" className="text-[10px] font-normal gap-1">
+                  <ArrowUpRight className="h-3 w-3" /> En vivo
+                </Badge>
+              </CardHeader>
+              <CardContent className="p-4 pt-0">
+                <div className="text-lg font-semibold tracking-tight tabular-nums">Multijugador 3D</div>
+                <p className="text-xs text-muted-foreground mt-1">Sincronización en tiempo real</p>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+                <span className="text-xs font-medium text-muted-foreground">Capacidad por Sala</span>
+                <Badge variant="outline" className="text-[10px] font-normal">Salas</Badge>
+              </CardHeader>
+              <CardContent className="p-4 pt-0">
+                <div className="text-lg font-semibold tracking-tight tabular-nums">Hasta 6 Equipos</div>
+                <p className="text-xs text-muted-foreground mt-1">Competencia colaborativa</p>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+                <span className="text-xs font-medium text-muted-foreground">Escuadras</span>
+                <Badge variant="outline" className="text-[10px] font-normal">Límite</Badge>
+              </CardHeader>
+              <CardContent className="p-4 pt-0">
+                <div className="text-lg font-semibold tracking-tight tabular-nums">6 Usuarios / Equipo</div>
+                <p className="text-xs text-muted-foreground mt-1">Deliberación y consenso</p>
+              </CardContent>
+            </Card>
+
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+                <span className="text-xs font-medium text-muted-foreground">Arquitectura</span>
+                <Badge variant="outline" className="text-[10px] font-normal">WebGL</Badge>
+              </CardHeader>
+              <CardContent className="p-4 pt-0">
+                <div className="text-lg font-semibold tracking-tight tabular-nums">Three.js & Colyseus</div>
+                <p className="text-xs text-muted-foreground mt-1">Colisiones BVH a 60 FPS</p>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </section>
 
       {/* 3. Seccion: Que es el Proyecto y su Proposito */}
       <section id="proyecto" className="py-16 sm:py-24 max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
-        <div className="text-center space-y-3 max-w-3xl mx-auto">
-          <Badge className="bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-xs">
+        <div className="text-center space-y-3 max-w-2xl mx-auto">
+          <Badge variant="secondary" className="text-xs">
             Propósito Formativo
           </Badge>
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
             Transformando la Teoría Estratégica en Acción Vivencial
           </h2>
-          <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-            La plataforma supera los límites de la enseñanza magistral unidireccional. A través de un mundo tridimensional interactivo, los estudiantes encarnan avatares y toman decisiones gerenciales en tiempo real, enfrentando las consecuencias de competir en océanos saturados o aventurarse en espacios sin competencia.
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            La plataforma supera los límites de la enseñanza magistral unidireccional. A través de un mundo tridimensional interactivo, los estudiantes encarnan avatares y toman decisiones gerenciales en tiempo real.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card className="bg-slate-900/60 border-slate-800">
-            <CardHeader className="space-y-2">
-              <div className="p-2.5 bg-blue-500/10 text-blue-400 rounded-lg w-fit">
-                <Compass className="w-5 h-5" />
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="space-y-2.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+                  <Compass className="w-4 h-4" />
+                </div>
+                <CardTitle className="text-base font-semibold tracking-tight leading-snug">
+                  Inmersión y Exploración 3D
+                </CardTitle>
               </div>
-              <CardTitle className="text-base text-white">Inmersión y Exploración 3D</CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs leading-relaxed">
                 Entornos virtuales detallados donde los equipos exploran islas, recolectan tarjetas de conceptos clave y desbloquean portales de conocimiento.
               </CardDescription>
             </CardHeader>
           </Card>
 
-          <Card className="bg-slate-900/60 border-slate-800">
-            <CardHeader className="space-y-2">
-              <div className="p-2.5 bg-cyan-500/10 text-cyan-400 rounded-lg w-fit">
-                <Users className="w-5 h-5" />
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="space-y-2.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+                  <Users className="w-4 h-4" />
+                </div>
+                <CardTitle className="text-base font-semibold tracking-tight leading-snug">
+                  Cooperación y Competencia Sana
+                </CardTitle>
               </div>
-              <CardTitle className="text-base text-white">Cooperación y Competencia Sana</CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs leading-relaxed">
                 Mecánicas multijugador sincronizadas que exigen deliberación interna entre compañeros de equipo para contestar preguntas y ganar oportunidades.
               </CardDescription>
             </CardHeader>
           </Card>
 
-          <Card className="bg-slate-900/60 border-slate-800">
-            <CardHeader className="space-y-2">
-              <div className="p-2.5 bg-amber-500/10 text-amber-400 rounded-lg w-fit">
-                <Trophy className="w-5 h-5" />
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="space-y-2.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+                  <Trophy className="w-4 h-4" />
+                </div>
+                <CardTitle className="text-base font-semibold tracking-tight leading-snug">
+                  Evaluación Formativa y Trazabilidad
+                </CardTitle>
               </div>
-              <CardTitle className="text-base text-white">Evaluación Formativa y Trazabilidad</CardTitle>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs leading-relaxed">
                 Monitoreo continuo de respuestas, puntajes acumulados, avances en el tablero y persistencia histórica de cada partida para retroalimentación docente.
               </CardDescription>
             </CardHeader>
@@ -227,151 +424,160 @@ export const Home: React.FC = () => {
       </section>
 
       {/* 4. Seccion: Alianza Institucional y Laboratorio de Ludica */}
-      <section id="alianza" className="py-16 sm:py-24 bg-slate-900/40 border-y border-slate-800/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
+      <section id="alianza" className="py-16 sm:py-24 bg-muted/30 border-y border-border">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col lg:flex-row items-center justify-between gap-10">
-            <div className="space-y-5 lg:max-w-xl">
-              <Badge className="bg-blue-500/10 text-blue-400 border border-blue-500/30 text-xs">
+            <div className="space-y-4 lg:max-w-xl">
+              <Badge variant="outline" className="text-xs">
                 Alianza Académica
               </Badge>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
                 Desarrollo en conjunto con el Laboratorio de Lúdica UNIAMAZONIA &bull; GEMA
               </h2>
-              <p className="text-sm text-slate-300 leading-relaxed">
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 Este proyecto representa el resultado de la sinergia entre el{' '}
-                <strong className="text-white">Laboratorio de Lúdica UNIAMAZONIA - GEMA</strong>{' '}
-                (Grupo De Estudios De Futuro En El Mundo Amazónico) y la innovación de software de vanguardia en la{' '}
-                <strong className="text-white">Universidad de la Amazonia</strong> en Florencia, Caquetá, Colombia.
+                <strong className="text-foreground font-medium">Laboratorio de Lúdica UNIAMAZONIA - GEMA</strong>{' '}
+                (Grupo De Estudios De Futuro En El Mundo Amazónico) y la innovación de software en la{' '}
+                <strong className="text-foreground font-medium">Universidad de la Amazonia</strong> en Florencia, Caquetá, Colombia.
               </p>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                El Laboratorio aportó la fundamentación pedagógica, la estructuración de formatos de juego, las matrices evaluativas y las dinámicas lúdicas basadas en el libro de W. Chan Kim y Renée Mauborgne, transformando los modelos teóricos de los océanos azules en reglas de juego medibles y motivantes.
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                El Laboratorio aportó la fundamentación pedagógica, la estructuración de formatos de juego, las matrices evaluativas y las dinámicas lúdicas basadas en el libro de W. Chan Kim y Renée Mauborgne, transformando los modelos teóricos de los océanos azules en reglas de juego medibles.
               </p>
-              <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center gap-4 text-xs text-slate-400">
+              <div className="pt-2 flex flex-col sm:flex-row items-start sm:items-center gap-4 text-xs text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-cyan-400" />
+                  <CheckCircle2 className="w-4 h-4 text-foreground" />
                   <span>Validado en aulas universitarias</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-cyan-400" />
+                  <CheckCircle2 className="w-4 h-4 text-foreground" />
                   <span>Pedagogía activa y lúdica</span>
                 </div>
               </div>
             </div>
 
             {/* Ficha de Autor y Direccion Tecnica */}
-            <div className="w-full lg:max-w-md bg-gradient-to-br from-slate-900 via-slate-900/90 to-cyan-950/40 p-6 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white font-bold text-lg shadow-md">
+            <Card className="w-full lg:max-w-md rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="flex flex-row items-center gap-3.5 border-b border-border pb-4">
+                <div className="w-11 h-11 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-semibold text-base shrink-0">
                   JM
                 </div>
-                <div>
-                  <h3 className="font-bold text-base text-white">Janer Fabián Muñoz Bolívar</h3>
-                  <p className="text-xs text-cyan-400 font-medium">Director Técnico & Desarrollador Principal</p>
+                <div className="space-y-0.5">
+                  <CardTitle className="text-base font-semibold tracking-tight">
+                    Janer Fabián Muñoz Bolívar
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Director Técnico &amp; Desarrollador Principal
+                  </CardDescription>
                 </div>
-              </div>
-              <div className="space-y-2 text-xs text-slate-300">
-                <p className="flex items-center gap-2">
-                  <Award className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" />
+              </CardHeader>
+              <CardContent className="pt-4 space-y-2.5 text-xs text-muted-foreground">
+                <p className="flex items-center gap-2.5">
+                  <Award className="w-3.5 h-3.5 text-foreground flex-shrink-0" />
                   <span>Ingeniero de Sistemas</span>
                 </p>
-                <p className="flex items-center gap-2">
-                  <Cpu className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                <p className="flex items-center gap-2.5">
+                  <Cpu className="w-3.5 h-3.5 text-foreground flex-shrink-0" />
                   <span>Consultor de Software e Infraestructura</span>
                 </p>
-                <p className="flex items-center gap-2">
-                  <TrendingUp className="w-3.5 h-3.5 text-teal-400 flex-shrink-0" />
+                <p className="flex items-center gap-2.5">
+                  <TrendingUp className="w-3.5 h-3.5 text-foreground flex-shrink-0" />
                   <span>Maestrante en Analítica de Datos</span>
                 </p>
-                <p className="flex items-center gap-2 text-slate-400 pt-1">
-                  <School className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                <Separator className="my-2" />
+                <p className="flex items-center gap-2.5">
+                  <School className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
                   <span>Universidad de la Amazonia &bull; Florencia, Caquetá</span>
                 </p>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </section>
 
       {/* 5. Seccion Metodologia Pedagogica: Estrategia del Oceano Azul */}
-      <section id="metodologia" className="py-16 sm:py-24 max-w-6xl mx-auto px-4 sm:px-6 space-y-16">
-        <div className="text-center space-y-3 max-w-3xl mx-auto">
-          <Badge className="bg-sky-500/10 text-sky-400 border border-sky-500/30 text-xs">
+      <section id="metodologia" className="py-16 sm:py-24 max-w-6xl mx-auto px-4 sm:px-6 space-y-14">
+        <div className="text-center space-y-3 max-w-2xl mx-auto">
+          <Badge variant="secondary" className="text-xs">
             Fundamento Metodológico
           </Badge>
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
             Estrategia del Océano Azul en el Aula
           </h2>
-          <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
+          <p className="text-sm text-muted-foreground leading-relaxed">
             Basada en la teoría de W. Chan Kim y Renée Mauborgne y el caso paradigmático del{' '}
-            <strong className="text-slate-200">Cirque du Soleil</strong> concebido por Guy Laliberté: la única manera de vencer a la competencia es dejar de tratar de vencerla.
+            <strong className="text-foreground font-medium">Cirque du Soleil</strong> concebido por Guy Laliberté: la única manera de vencer a la competencia es dejar de tratar de vencerla.
           </p>
         </div>
 
-        {/* Tabla Comparativa: Oceano Rojo vs Oceano Azul */}
+        {/* Comparativa: Oceano Rojo vs Oceano Azul */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card className="bg-gradient-to-b from-red-950/20 to-slate-900/60 border-red-900/40">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2 text-red-400 font-bold text-base">
-                <Flame className="w-5 h-5 text-red-500" />
-                Océanos Rojos (Competencia Tradicional)
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="pb-3 border-b border-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                  <Flame className="w-4 h-4 text-red-500" />
+                  Océanos Rojos
+                </CardTitle>
               </div>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs pt-1">
                 El espacio conocido de mercado saturado y guerra de precios.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2 text-xs text-slate-300">
+            <CardContent className="pt-4 space-y-2.5 text-xs text-muted-foreground">
               <p className="flex items-start gap-2">
-                <span className="text-red-400 font-bold">&bull;</span>
+                <span className="text-red-500 font-semibold">&bull;</span>
                 <span>Competir en el espacio de mercado existente.</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-red-400 font-bold">&bull;</span>
+                <span className="text-red-500 font-semibold">&bull;</span>
                 <span>Explotar la demanda existente y luchar por cuota de mercado.</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-red-400 font-bold">&bull;</span>
+                <span className="text-red-500 font-semibold">&bull;</span>
                 <span>Enfocarse en vencer a los rivales a través de la imitación.</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-red-400 font-bold">&bull;</span>
+                <span className="text-red-500 font-semibold">&bull;</span>
                 <span>Elegir entre la disyuntiva de valor o bajo costo.</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-red-400 font-bold">&bull;</span>
+                <span className="text-red-500 font-semibold">&bull;</span>
                 <span>Los productos se commoditizan y tiñen de sangre las aguas.</span>
               </p>
             </CardContent>
           </Card>
 
-          <Card className="bg-gradient-to-b from-cyan-950/30 to-slate-900/60 border-cyan-800/40">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2 text-cyan-400 font-bold text-base">
-                <Sparkles className="w-5 h-5 text-cyan-400" />
-                Océanos Azules (Innovación en Valor)
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="pb-3 border-b border-border">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                  <Sparkles className="w-4 h-4 text-sky-500" />
+                  Océanos Azules
+                </CardTitle>
               </div>
-              <CardDescription className="text-xs text-slate-400">
+              <CardDescription className="text-xs pt-1">
                 El espacio inexplorado donde se crea nueva demanda y rentabilidad.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2 text-xs text-slate-300">
+            <CardContent className="pt-4 space-y-2.5 text-xs text-muted-foreground">
               <p className="flex items-start gap-2">
-                <span className="text-cyan-400 font-bold">&bull;</span>
+                <span className="text-sky-500 font-semibold">&bull;</span>
                 <span>Crear un espacio sin competencia en el mercado.</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-cyan-400 font-bold">&bull;</span>
+                <span className="text-sky-500 font-semibold">&bull;</span>
                 <span>Generar y capturar nueva demanda no aprovechada.</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-cyan-400 font-bold">&bull;</span>
+                <span className="text-sky-500 font-semibold">&bull;</span>
                 <span>Hacer que la competencia pierda toda relevancia e importancia.</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-cyan-400 font-bold">&bull;</span>
+                <span className="text-sky-500 font-semibold">&bull;</span>
                 <span>Romper la disyuntiva de valor y costo (diferenciación y bajo costo).</span>
               </p>
               <p className="flex items-start gap-2">
-                <span className="text-cyan-400 font-bold">&bull;</span>
+                <span className="text-sky-500 font-semibold">&bull;</span>
                 <span>Innovación en valor orientada a una experiencia superior.</span>
               </p>
             </CardContent>
@@ -381,149 +587,258 @@ export const Home: React.FC = () => {
         {/* Matriz de las Cuatro Acciones (ERIC) */}
         <div className="space-y-6">
           <div className="text-center space-y-1">
-            <h3 className="text-xl font-bold text-white">Matriz de las Cuatro Acciones (E.R.I.C.)</h3>
-            <p className="text-xs text-slate-400">
+            <h3 className="text-xl font-semibold tracking-tight">Matriz de las Cuatro Acciones (E.R.I.C.)</h3>
+            <p className="text-xs text-muted-foreground">
               Herramienta central de reconstrucción estratégica aplicada al caso del Circo.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-xl border border-red-900/40 bg-red-950/10 space-y-2">
-              <div className="text-red-400 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded bg-red-500/20">Eliminar</span>
-              </div>
-              <h4 className="font-semibold text-sm text-white">¿Qué eliminar por completo?</h4>
-              <p className="text-xs text-slate-400">
-                Variables sobre las que la industria compite tradicionalmente: espectáculos con animales, pistas múltiples, estrellas del circo y concesiones en pasillos.
-              </p>
-            </div>
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 space-y-2">
+                <Badge variant="destructive" className="w-fit text-[10px] uppercase tracking-wider">
+                  Eliminar
+                </Badge>
+                <CardTitle className="text-sm font-semibold">¿Qué eliminar por completo?</CardTitle>
+                <CardDescription className="text-xs leading-relaxed">
+                  Variables sobre las que la industria compite tradicionalmente: espectáculos con animales, pistas múltiples, estrellas del circo y concesiones en pasillos.
+                </CardDescription>
+              </CardHeader>
+            </Card>
 
-            <div className="p-4 rounded-xl border border-amber-900/40 bg-amber-950/10 space-y-2">
-              <div className="text-amber-400 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded bg-amber-500/20">Reducir</span>
-              </div>
-              <h4 className="font-semibold text-sm text-white">¿Qué reducir por debajo?</h4>
-              <p className="text-xs text-slate-400">
-                Variables que encarecen sin aportar valor excepcional: humor simple, payasos tradicionales, suspenso y peligro innecesario.
-              </p>
-            </div>
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 space-y-2">
+                <Badge variant="warning" className="w-fit text-[10px] uppercase tracking-wider">
+                  Reducir
+                </Badge>
+                <CardTitle className="text-sm font-semibold">¿Qué reducir por debajo?</CardTitle>
+                <CardDescription className="text-xs leading-relaxed">
+                  Variables que encarecen sin aportar valor excepcional: humor simple, payasos tradicionales, suspenso y peligro innecesario.
+                </CardDescription>
+              </CardHeader>
+            </Card>
 
-            <div className="p-4 rounded-xl border border-blue-900/40 bg-blue-950/10 space-y-2">
-              <div className="text-blue-400 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded bg-blue-500/20">Incrementar</span>
-              </div>
-              <h4 className="font-semibold text-sm text-white">¿Qué incrementar por encima?</h4>
-              <p className="text-xs text-slate-400">
-                Variables que elevan la calidad: un solo escenario central refinado, asientos confortables, simplicidad logística y ambiente de prestigio.
-              </p>
-            </div>
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 space-y-2">
+                <Badge variant="secondary" className="w-fit text-[10px] uppercase tracking-wider">
+                  Incrementar
+                </Badge>
+                <CardTitle className="text-sm font-semibold">¿Qué incrementar por encima?</CardTitle>
+                <CardDescription className="text-xs leading-relaxed">
+                  Variables que elevan la calidad: un solo escenario central refinado, asientos confortables, simplicidad logística y ambiente de prestigio.
+                </CardDescription>
+              </CardHeader>
+            </Card>
 
-            <div className="p-4 rounded-xl border border-emerald-900/40 bg-emerald-950/10 space-y-2">
-              <div className="text-emerald-400 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20">Crear</span>
-              </div>
-              <h4 className="font-semibold text-sm text-white">¿Qué incorporar o crear?</h4>
-              <p className="text-xs text-slate-400">
-                Factores inéditos en la industria: producciones artísticas con argumento y tema central, música y danza en vivo, iluminación teatral y múltiples espectáculos.
-              </p>
-            </div>
+            <Card className="rounded-xl border-border bg-card shadow-sm">
+              <CardHeader className="p-4 space-y-2">
+                <Badge variant="success" className="w-fit text-[10px] uppercase tracking-wider">
+                  Crear
+                </Badge>
+                <CardTitle className="text-sm font-semibold">¿Qué incorporar o crear?</CardTitle>
+                <CardDescription className="text-xs leading-relaxed">
+                  Factores inéditos en la industria: producciones artísticas con argumento y tema central, música y danza en vivo, iluminación teatral y múltiples espectáculos.
+                </CardDescription>
+              </CardHeader>
+            </Card>
           </div>
         </div>
 
         {/* Secuencia Estrategica Correcta */}
-        <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/50 space-y-4">
-          <div className="flex items-center gap-2">
-            <Target className="w-5 h-5 text-cyan-400" />
-            <h3 className="font-bold text-base text-white">Secuencia Estratégica para Confirmar la Viabilidad</h3>
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Para garantizar que una idea de océano azul sea comercialmente viable y sostenible, los equipos deben evaluar secuencialmente cuatro oportunidades en el juego:
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 bg-slate-950/80 rounded-lg border border-slate-800 space-y-1">
-              <span className="text-cyan-400 font-bold block">1. Utilidad Comprador</span>
-              <p className="text-slate-400 text-[11px]">¿Ofrece una utilidad excepcional que atraiga al grueso de los compradores?</p>
+        <Card className="rounded-xl border-border bg-card shadow-sm">
+          <CardHeader className="pb-4">
+            <div className="flex items-center gap-2">
+              <Target className="w-4 h-4 text-foreground" />
+              <CardTitle className="text-base font-semibold tracking-tight">
+                Secuencia Estratégica para Confirmar la Viabilidad
+              </CardTitle>
             </div>
-            <div className="p-3 bg-slate-950/80 rounded-lg border border-slate-800 space-y-1">
-              <span className="text-sky-400 font-bold block">2. Precio Estratégico</span>
-              <p className="text-slate-400 text-[11px]">¿Es un precio accesible para la masa de clientes con capacidad de pago?</p>
+            <CardDescription className="text-xs">
+              Para garantizar que una idea de océano azul sea comercialmente viable y sostenible, los equipos deben evaluar secuencialmente cuatro oportunidades en el juego:
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="p-3.5 rounded-lg border border-border bg-muted/40 space-y-1">
+                <span className="font-semibold text-foreground block">1. Utilidad Comprador</span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  ¿Ofrece una utilidad excepcional que atraiga al grueso de los compradores?
+                </p>
+              </div>
+              <div className="p-3.5 rounded-lg border border-border bg-muted/40 space-y-1">
+                <span className="font-semibold text-foreground block">2. Precio Estratégico</span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  ¿Es un precio accesible para la masa de clientes con capacidad de pago?
+                </p>
+              </div>
+              <div className="p-3.5 rounded-lg border border-border bg-muted/40 space-y-1">
+                <span className="font-semibold text-foreground block">3. Costo Objetivo</span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  ¿Permite obtener rentabilidad sana sin que el costo determine el precio?
+                </p>
+              </div>
+              <div className="p-3.5 rounded-lg border border-border bg-muted/40 space-y-1">
+                <span className="font-semibold text-foreground block">4. Adopción</span>
+                <p className="text-muted-foreground text-[11px] leading-relaxed">
+                  ¿Se identificaron y superaron los obstáculos y barreras organizacionales?
+                </p>
+              </div>
             </div>
-            <div className="p-3 bg-slate-950/80 rounded-lg border border-slate-800 space-y-1">
-              <span className="text-blue-400 font-bold block">3. Costo Objetivo</span>
-              <p className="text-slate-400 text-[11px]">¿Permite obtener rentabilidad sana sin que el costo determine el precio?</p>
-            </div>
-            <div className="p-3 bg-slate-950/80 rounded-lg border border-slate-800 space-y-1">
-              <span className="text-teal-400 font-bold block">4. Adopción</span>
-              <p className="text-slate-400 text-[11px]">¿Se identificaron y superaron los obstáculos y barreras organizacionales?</p>
-            </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </section>
 
-      {/* 6. Seccion: Escenarios 3D y Experiencia de Juego */}
-      <section id="mundo3d" className="py-16 sm:py-24 bg-slate-900/40 border-y border-slate-800/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <Badge className="bg-teal-500/10 text-teal-400 border border-teal-500/30 text-xs">
-              Mundo Lúdico Interactivo
-            </Badge>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
-              Los Escenarios de Blue Ocean Frontier
-            </h2>
-            <p className="text-sm text-slate-400">
-              Un viaje en dos etapas secuenciales que articulan la exploración colaborativa y el desafío conceptual.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Escenario 1: Isla del Pantano */}
-            <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-emerald-500/10 text-emerald-400 text-xs font-semibold">
-                Etapa 1
+      {/* 6. Seccion: Flujo completo de una partida (Animacion con scroll vertical) */}
+      <section
+        id="mundo3d"
+        ref={worldSectionRef}
+        className="py-20 sm:py-28 bg-muted/30 border-y border-border"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            {/* Columna izquierda fija durante el scroll */}
+            <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-5">
+              <div className="space-y-3">
+                <Badge variant="outline" className="text-xs">
+                  Recorrido de la Partida
+                </Badge>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                  Paso a Paso: De la Sala al Podio Final
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Sigue el ciclo completo de una partida en Blue Ocean Frontier, desde la creación de equipos hasta la premiación y el registro histórico.
+                </p>
               </div>
-              <h3 className="text-xl font-bold text-white">La Isla del Pantano</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Escenario exterior de 600m² rodeado de agua y niebla crepuscular. Los equipos exploran la geografía irregular buscando y recolectando tarjetas de conocimiento dispersas con los fundamentos de los océanos azul y rojo.
-              </p>
-              <ul className="text-xs text-slate-400 space-y-1.5 pt-2">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-                  <span>Avatares humanoides con animaciones fluidas (caminar, correr, saltar).</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-                  <span>Desafíos de adivinanzas y activación del portal de teletransporte.</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-                  <span>Físicas precisas y prevención de caídas al agua con colisiones BVH.</span>
-                </li>
-              </ul>
+
+              {/* Indicador interactivo de progreso vertical */}
+              <div className="hidden lg:block space-y-2.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
+                  <span>Progreso del recorrido</span>
+                  <span className="tabular-nums">{Math.round(scrollProgress * 100)}%</span>
+                </div>
+                <div className="h-1 w-full rounded-full bg-border overflow-hidden">
+                  <div
+                    className="h-full bg-primary transition-[width] duration-150 ease-out"
+                    style={{ width: `${Math.round(scrollProgress * 100)}%` }}
+                  />
+                </div>
+
+                <div className="space-y-1.5 pt-2">
+                  {GAME_FLOW_STEPS.map((step, idx) => {
+                    const isActive = activeStage === idx;
+                    return (
+                      <button
+                        key={step.num}
+                        type="button"
+                        onClick={() => scrollToStage(idx)}
+                        className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-300 ${
+                          isActive
+                            ? 'border-primary/60 bg-card text-foreground shadow-sm'
+                            : 'border-transparent bg-transparent text-muted-foreground hover:bg-card/50 hover:border-border'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-mono font-semibold transition-colors ${
+                            isActive
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted text-muted-foreground'
+                          }`}
+                        >
+                          {step.num}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                            {step.badge}
+                          </span>
+                          <span className="block text-xs font-semibold truncate">{step.shortTitle}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Escenario 2: La Carpa del Circo y la Tarima */}
-            <div className="p-6 rounded-2xl border border-slate-800 bg-slate-900/60 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-amber-500/10 text-amber-400 text-xs font-semibold">
-                Etapa 2 & Premiación
+            {/* Columna derecha: Linea de tiempo vertical animada al hacer scroll */}
+            <div className="lg:col-span-7 relative pl-7 sm:pl-10">
+              {/* Riel vertical de fondo */}
+              <div className="absolute left-3 sm:left-4 top-4 bottom-4 w-px bg-border" aria-hidden="true" />
+              {/* Riel de progreso animado con el scroll */}
+              <div
+                className="absolute left-3 sm:left-4 top-4 w-px bg-primary transition-[height] duration-150 ease-out origin-top"
+                style={{ height: `calc(${Math.min(100, Math.round(scrollProgress * 100))}% - 2rem)` }}
+                aria-hidden="true"
+              />
+
+              <div className="space-y-10 lg:space-y-14">
+                {GAME_FLOW_STEPS.map((step, idx) => {
+                  const isVisible = visibleStages[idx];
+                  const isActive = activeStage === idx;
+
+                  return (
+                    <div
+                      key={step.num}
+                      ref={(el) => {
+                        stageRefs.current[idx] = el;
+                      }}
+                      data-stage-index={idx}
+                      className={`relative transition-all duration-700 ease-out ${
+                        isVisible
+                          ? 'opacity-100 translate-y-0 scale-100'
+                          : 'opacity-0 translate-y-10 scale-[0.98]'
+                      }`}
+                    >
+                      <div
+                        className={`absolute -left-7 sm:-left-10 top-6 flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-full border text-[10px] sm:text-xs font-mono font-semibold transition-all duration-500 ${
+                          isVisible
+                            ? isActive
+                              ? 'bg-primary text-primary-foreground border-primary shadow-sm scale-110'
+                              : 'bg-card text-foreground border-primary/50'
+                            : 'bg-muted text-muted-foreground border-border'
+                        }`}
+                      >
+                        {step.num}
+                      </div>
+
+                      <Card
+                        className={`rounded-xl bg-card shadow-sm transition-all duration-500 ${
+                          isActive ? 'border-primary/60 shadow-md' : 'border-border'
+                        }`}
+                      >
+                        <CardHeader className="space-y-2">
+                          <Badge variant={step.badgeVariant} className="w-fit text-[11px]">
+                            {step.badge}
+                          </Badge>
+                          <CardTitle className="text-lg font-semibold tracking-tight">
+                            {step.title}
+                          </CardTitle>
+                          <CardDescription className="text-xs leading-relaxed">
+                            {step.description}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <ul className="text-xs text-muted-foreground space-y-2.5">
+                            {step.bullets.map((item, itemIdx) => (
+                              <li
+                                key={item}
+                                style={{ transitionDelay: `${(itemIdx + 1) * 100}ms` }}
+                                className={`flex items-center gap-2 transition-all duration-500 ${
+                                  isVisible
+                                    ? 'opacity-100 translate-x-0'
+                                    : 'opacity-0 -translate-x-3'
+                                }`}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 text-foreground flex-shrink-0" />
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  );
+                })}
               </div>
-              <h3 className="text-xl font-bold text-white">El Circo & La Tarima de Campeones</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Dentro de la carpa circense, los equipos reclaman atriles interactivos numerados (1 al 6). La ruleta central gira por turnos y presenta cartas evaluativas, eventos de tiburones y avance en el tablero.
-              </p>
-              <ul className="text-xs text-slate-400 space-y-1.5 pt-2">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                  <span>Tiburones Rojos y Azules que modifican oportunidades y turnos.</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                  <span>La meta corona con 1 oportunidad adicional hasta alcanzar las 3 de la victoria.</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                  <span>Teletransportación a la Tarima exterior flotante con confeti y podio festivo.</span>
-                </li>
-              </ul>
             </div>
           </div>
         </div>
@@ -531,77 +846,101 @@ export const Home: React.FC = () => {
 
       {/* 7. Seccion: Tecnologia y Rendimiento */}
       <section id="tecnologia" className="py-16 sm:py-24 max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
-        <div className="text-center space-y-3 max-w-3xl mx-auto">
-          <Badge className="bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 text-xs">
+        <div className="text-center space-y-3 max-w-2xl mx-auto">
+          <Badge variant="secondary" className="text-xs">
             Arquitectura de Software
           </Badge>
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
             Diseñada para Alto Rendimiento en Salas de Cómputo
           </h2>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-muted-foreground">
             Optimizada minuciosamente para ejecutar fluidamente en computadores estándar y redes académicas.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
-            <Cpu className="w-6 h-6 text-cyan-400" />
-            <h4 className="font-bold text-sm text-white">Three.js & BVH</h4>
-            <p className="text-xs text-slate-400">
-              Árboles BVH acelerares con three-mesh-bvh para colisiones físicas sólidas a 60 FPS sin sobrecargar la CPU.
-            </p>
-          </div>
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="p-4 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+                  <Cpu className="w-4 h-4 text-foreground" />
+                </div>
+                <CardTitle className="text-sm font-semibold leading-snug">Three.js &amp; BVH</CardTitle>
+              </div>
+              <CardDescription className="text-xs leading-relaxed">
+                Árboles BVH acelerados con three-mesh-bvh para colisiones físicas sólidas a 60 FPS sin sobrecargar la CPU.
+              </CardDescription>
+            </CardHeader>
+          </Card>
 
-          <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
-            <Layers className="w-6 h-6 text-blue-400" />
-            <h4 className="font-bold text-sm text-white">Colyseus Multiplayer</h4>
-            <p className="text-xs text-slate-400">
-              Sincronización autoritativa en tiempo real por WebSockets para avatares, ruleta, turnos y marcadores.
-            </p>
-          </div>
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="p-4 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+                  <Layers className="w-4 h-4 text-foreground" />
+                </div>
+                <CardTitle className="text-sm font-semibold leading-snug">Colyseus Multiplayer</CardTitle>
+              </div>
+              <CardDescription className="text-xs leading-relaxed">
+                Sincronización autoritativa en tiempo real por WebSockets para avatares, ruleta, turnos y marcadores.
+              </CardDescription>
+            </CardHeader>
+          </Card>
 
-          <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
-            <Sparkles className="w-6 h-6 text-teal-400" />
-            <h4 className="font-bold text-sm text-white">Web Audio Procedural</h4>
-            <p className="text-xs text-slate-400">
-              Sintetizador procedural nativo vía Web Audio API: pisadas, saltos y fanfarrias sin descargar megabytes de audio.
-            </p>
-          </div>
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="p-4 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+                  <Sparkles className="w-4 h-4 text-foreground" />
+                </div>
+                <CardTitle className="text-sm font-semibold leading-snug">Web Audio Procedural</CardTitle>
+              </div>
+              <CardDescription className="text-xs leading-relaxed">
+                Sintetizador procedural nativo vía Web Audio API: pisadas, saltos y fanfarrias sin descargar megabytes de audio.
+              </CardDescription>
+            </CardHeader>
+          </Card>
 
-          <div className="p-4 rounded-xl border border-slate-800 bg-slate-900/40 space-y-2">
-            <Shield className="w-6 h-6 text-indigo-400" />
-            <h4 className="font-bold text-sm text-white">Microsoft Entra ID</h4>
-            <p className="text-xs text-slate-400">
-              Autenticación institucional OAuth 2.0 / OIDC con emisión de tokens JWT seguros en cookies HttpOnly.
-            </p>
-          </div>
+          <Card className="rounded-xl border-border bg-card shadow-sm">
+            <CardHeader className="p-4 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+                  <Shield className="w-4 h-4 text-foreground" />
+                </div>
+                <CardTitle className="text-sm font-semibold leading-snug">Microsoft Entra ID</CardTitle>
+              </div>
+              <CardDescription className="text-xs leading-relaxed">
+                Autenticación institucional OAuth 2.0 / OIDC con emisión de tokens JWT seguros en cookies HttpOnly.
+              </CardDescription>
+            </CardHeader>
+          </Card>
         </div>
       </section>
 
       {/* 8. Footer Institucional */}
-      <footer className="mt-auto border-t border-slate-900 bg-slate-950 py-12 px-4 sm:px-8 text-xs text-slate-400">
+      <footer className="mt-auto border-t border-border bg-background py-10 px-4 sm:px-6 text-xs text-muted-foreground">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1 text-center md:text-left">
             <div className="flex items-center justify-center md:justify-start gap-2">
-              <span className="font-bold text-slate-200">Universidad de la Amazonia</span>
+              <span className="font-semibold text-foreground">Universidad de la Amazonia</span>
               <span>&bull;</span>
-              <span className="text-cyan-400 font-medium">Laboratorio de Lúdica GEMA</span>
+              <span className="font-medium text-foreground">Laboratorio de Lúdica GEMA</span>
             </div>
-            <p className="text-[11px] text-slate-400">
-              Desarrollado y dirigido por <strong className="text-slate-300">Janer Fabián Muñoz Bolívar</strong>
+            <p>
+              Desarrollado y dirigido por <strong className="text-foreground font-medium">Janer Fabián Muñoz Bolívar</strong>
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p>
               Florencia, Caquetá, Colombia &bull; {new Date().getFullYear()}
             </p>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {user ? (
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => navigate('/matches')}
-                className="border-slate-800 hover:bg-slate-900 text-xs text-slate-300"
+                className="text-xs h-8"
               >
                 Lobby de Partidas
               </Button>
@@ -609,17 +948,14 @@ export const Home: React.FC = () => {
               <Button
                 size="sm"
                 onClick={() => navigate('/login')}
-                className="bg-cyan-600 hover:bg-cyan-500 text-white text-xs"
+                className="text-xs h-8"
               >
                 Iniciar Sesión
               </Button>
             )}
-            <a
-              href="#proyecto"
-              className="text-slate-400 hover:text-cyan-400 transition-colors text-xs"
-            >
-              Volver arriba
-            </a>
+            <Button size="sm" variant="ghost" asChild className="text-xs h-8 text-muted-foreground">
+              <a href="#proyecto">Volver arriba</a>
+            </Button>
           </div>
         </div>
       </footer>

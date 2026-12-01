@@ -52,6 +52,7 @@ import {
   GameTimerHUD,
   GameCoordinatesHUD,
   GameHelpBarHUD,
+  GameFpsHUD,
 } from '../../components/game/hud';
 
 export const GamePage: React.FC = () => {
@@ -734,6 +735,9 @@ export const GamePage: React.FC = () => {
           onOpenMenu={openMenu}
         />
       )}
+
+      {/* Indicador de FPS en esquina superior izquierda */}
+      {!loadingAssets && <GameFpsHUD />}
 
       {/* Temporizador Superior Central */}
       {!loadingAssets && (

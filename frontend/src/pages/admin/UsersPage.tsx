@@ -14,6 +14,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Dialog,
   DialogContent,
@@ -30,7 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { Search, Edit, CheckCircle, Ban, RefreshCw, UserCheck } from 'lucide-react';
+import { Search, Edit, CheckCircle, Ban, RefreshCw, UserCheck, Users, Clock, ShieldCheck, AlertCircle } from 'lucide-react';
 
 export const UsersPage: React.FC = () => {
   const { user: currentAdmin } = useAuth();
@@ -129,7 +130,7 @@ export const UsersPage: React.FC = () => {
       case 'ACTIVE':
         return <Badge variant="success">Activo</Badge>;
       case 'PENDING':
-        return <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">Pendiente</Badge>;
+        return <Badge variant="warning">Pendiente</Badge>;
       case 'BLOCKED':
         return <Badge variant="destructive">Bloqueado</Badge>;
     }
@@ -140,45 +141,98 @@ export const UsersPage: React.FC = () => {
       case 'ADMIN':
         return <Badge variant="default">Administrador</Badge>;
       case 'TEACHER':
-        return <Badge variant="outline" className="border-blue-400 text-blue-600 dark:text-blue-400">Docente</Badge>;
+        return <Badge variant="secondary">Docente</Badge>;
       case 'STUDENT':
         return <Badge variant="outline">Estudiante</Badge>;
     }
   };
 
+  const activeCount = users.filter((u) => u.status === 'ACTIVE').length;
+  const pendingCount = users.filter((u) => u.status === 'PENDING').length;
+  const blockedCount = users.filter((u) => u.status === 'BLOCKED').length;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Gestion de Usuarios
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Gestión de Usuarios
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Supervise registros, asigne roles y controle el estado de activacion de cuentas.
+          <p className="text-sm text-muted-foreground">
+            Supervise registros, asigne roles y controle el estado de activación de cuentas.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="gap-2">
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+        <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="gap-2 h-8 text-xs">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           Actualizar
         </Button>
       </div>
 
-      <Card className="border-slate-200 dark:border-slate-800">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base font-semibold">Filtros de Busqueda</CardTitle>
-          <CardDescription>Localice usuarios por texto o filtre por rol y estado.</CardDescription>
+      {/* KPI Summary Cards estilo shadcn dashboard-01 */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="rounded-xl border-border bg-card shadow-sm">
+          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+            <span className="text-xs font-medium text-muted-foreground">Total Registrados</span>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="text-2xl font-semibold tracking-tight tabular-nums">{users.length}</div>
+            <p className="text-xs text-muted-foreground mt-1">Según filtros aplicados</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border-border bg-card shadow-sm">
+          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+            <span className="text-xs font-medium text-muted-foreground">Cuentas Activas</span>
+            <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="text-2xl font-semibold tracking-tight tabular-nums">{activeCount}</div>
+            <p className="text-xs text-muted-foreground mt-1">Con acceso habilitado</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border-border bg-card shadow-sm">
+          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+            <span className="text-xs font-medium text-muted-foreground">Pendientes</span>
+            <Clock className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="text-2xl font-semibold tracking-tight tabular-nums">{pendingCount}</div>
+            <p className="text-xs text-muted-foreground mt-1">Requieren aprobación</p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-xl border-border bg-card shadow-sm">
+          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+            <span className="text-xs font-medium text-muted-foreground">Bloqueadas</span>
+            <Ban className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="text-2xl font-semibold tracking-tight tabular-nums">{blockedCount}</div>
+            <p className="text-xs text-muted-foreground mt-1">Acceso restringido</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="rounded-xl border-border bg-card shadow-sm">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-base font-semibold tracking-tight">Directorio de Usuarios</CardTitle>
+          <CardDescription className="text-xs">
+            Localice usuarios por texto o filtre por rol y estado.
+          </CardDescription>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Buscar por nombre o correo..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 text-sm"
+                className="h-9 pl-9 text-xs"
               />
             </div>
             <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger>
+              <SelectTrigger className="h-9 text-xs">
                 <SelectValue placeholder="Filtrar por rol" />
               </SelectTrigger>
               <SelectContent>
@@ -190,7 +244,7 @@ export const UsersPage: React.FC = () => {
             </Select>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
+              <SelectTrigger className="h-9 text-xs">
                 <SelectValue placeholder="Filtrar por estado" />
               </SelectTrigger>
               <SelectContent>
@@ -204,28 +258,28 @@ export const UsersPage: React.FC = () => {
         </CardHeader>
 
         <CardContent>
-          <div className="rounded-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
-                <TableRow className="bg-slate-50 dark:bg-slate-900/50">
-                  <TableHead>Nombre Completo</TableHead>
-                  <TableHead>Correo Electronico</TableHead>
-                  <TableHead>Rol</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Fecha de Registro</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
+                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                  <TableHead className="text-xs">Nombre Completo</TableHead>
+                  <TableHead className="text-xs">Correo Electrónico</TableHead>
+                  <TableHead className="text-xs">Rol</TableHead>
+                  <TableHead className="text-xs">Estado</TableHead>
+                  <TableHead className="text-xs">Fecha de Registro</TableHead>
+                  <TableHead className="text-right text-xs">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-sm text-slate-500">
+                    <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
                       Cargando listado de usuarios...
                     </TableCell>
                   </TableRow>
                 ) : users.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-sm text-slate-500">
+                    <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
                       No se encontraron usuarios que coincidan con los criterios.
                     </TableCell>
                   </TableRow>
@@ -234,18 +288,18 @@ export const UsersPage: React.FC = () => {
                     const isSelf = currentAdmin?.id === u.id;
                     return (
                       <TableRow key={u.id}>
-                        <TableCell className="font-medium">
+                        <TableCell className="text-xs font-medium text-foreground">
                           {u.firstName} {u.lastName}
                           {isSelf && (
-                            <span className="ml-2 text-xs text-primary font-semibold">(Tú)</span>
+                            <span className="ml-2 text-[11px] text-muted-foreground font-normal">(Tú)</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-slate-600 dark:text-slate-400 font-mono text-xs">
+                        <TableCell className="text-muted-foreground font-mono text-xs">
                           {u.email}
                         </TableCell>
                         <TableCell>{getRoleBadge(u.role)}</TableCell>
                         <TableCell>{getStatusBadge(u.status)}</TableCell>
-                        <TableCell className="text-slate-500 text-xs">
+                        <TableCell className="text-muted-foreground text-xs tabular-nums">
                           {new Date(u.createdAt).toLocaleDateString()}
                         </TableCell>
                         <TableCell className="text-right">
@@ -255,10 +309,10 @@ export const UsersPage: React.FC = () => {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleQuickActivate(u)}
-                                className="h-8 px-2 text-xs gap-1 border-emerald-500 text-emerald-600 hover:bg-emerald-50"
+                                className="h-7 px-2.5 text-xs gap-1"
                                 title="Aprobar y activar cuenta"
                               >
-                                <CheckCircle className="w-3.5 h-3.5" />
+                                <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
                                 Activar
                               </Button>
                             )}
@@ -268,10 +322,10 @@ export const UsersPage: React.FC = () => {
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleQuickToggleBlock(u)}
-                                className={`h-8 px-2 text-xs gap-1 ${
+                                className={`h-7 px-2.5 text-xs gap-1 ${
                                   u.status === 'BLOCKED'
-                                    ? 'border-blue-500 text-blue-600 hover:bg-blue-50'
-                                    : 'border-red-400 text-red-600 hover:bg-red-50'
+                                    ? 'text-foreground'
+                                    : 'text-destructive hover:text-destructive'
                                 }`}
                                 title={u.status === 'BLOCKED' ? 'Desbloquear cuenta' : 'Bloquear cuenta'}
                               >
@@ -293,7 +347,7 @@ export const UsersPage: React.FC = () => {
                               size="sm"
                               variant="ghost"
                               onClick={() => handleOpenEdit(u)}
-                              className="h-8 px-2 text-xs gap-1"
+                              className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                               title="Editar usuario"
                             >
                               <Edit className="w-3.5 h-3.5" />
@@ -312,24 +366,30 @@ export const UsersPage: React.FC = () => {
 
       {/* Modal de edicion de usuario */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md rounded-xl">
           <DialogHeader>
-            <DialogTitle>Editar Usuario</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-lg font-semibold tracking-tight">Editar Usuario</DialogTitle>
+            <DialogDescription className="text-xs">
               Modifique los datos de perfil, permisos de acceso o estado de la cuenta.
             </DialogDescription>
           </DialogHeader>
 
           {actionError && (
-            <div className="rounded-md bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/50 p-3 text-xs text-red-700 dark:text-red-300">
-              {actionError}
-            </div>
+            <Alert variant="destructive" className="text-xs">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{actionError}</AlertDescription>
+            </Alert>
           )}
 
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-email" className="text-xs">Correo Electronico</Label>
-              <Input id="edit-email" value={selectedUser?.email || ''} disabled className="bg-slate-100 dark:bg-slate-900 font-mono text-xs" />
+              <Label htmlFor="edit-email" className="text-xs">Correo Electrónico</Label>
+              <Input
+                id="edit-email"
+                value={selectedUser?.email || ''}
+                disabled
+                className="bg-muted font-mono text-xs h-9"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -339,6 +399,7 @@ export const UsersPage: React.FC = () => {
                   id="edit-firstname"
                   value={editFirstName}
                   onChange={(e) => setEditFirstName(e.target.value)}
+                  className="h-9 text-xs"
                 />
               </div>
               <div className="space-y-1.5">
@@ -347,6 +408,7 @@ export const UsersPage: React.FC = () => {
                   id="edit-lastname"
                   value={editLastName}
                   onChange={(e) => setEditLastName(e.target.value)}
+                  className="h-9 text-xs"
                 />
               </div>
             </div>
@@ -358,7 +420,7 @@ export const UsersPage: React.FC = () => {
                 onValueChange={(val) => setEditRole(val as Role)}
                 disabled={currentAdmin?.id === selectedUser?.id}
               >
-                <SelectTrigger id="edit-role">
+                <SelectTrigger id="edit-role" className="h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -368,7 +430,7 @@ export const UsersPage: React.FC = () => {
                 </SelectContent>
               </Select>
               {currentAdmin?.id === selectedUser?.id && (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-muted-foreground">
                   No puede revocar su propio rol de administrador.
                 </p>
               )}
@@ -381,7 +443,7 @@ export const UsersPage: React.FC = () => {
                 onValueChange={(val) => setEditStatus(val as UserStatus)}
                 disabled={currentAdmin?.id === selectedUser?.id}
               >
-                <SelectTrigger id="edit-status">
+                <SelectTrigger id="edit-status" className="h-9 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -391,18 +453,18 @@ export const UsersPage: React.FC = () => {
                 </SelectContent>
               </Select>
               {currentAdmin?.id === selectedUser?.id && (
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-muted-foreground">
                   No puede suspender su propia cuenta.
                 </p>
               )}
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={actionLoading}>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsDialogOpen(false)} disabled={actionLoading}>
               Cancelar
             </Button>
-            <Button onClick={handleSaveUser} disabled={actionLoading}>
+            <Button size="sm" onClick={handleSaveUser} disabled={actionLoading}>
               {actionLoading ? 'Guardando...' : 'Guardar Cambios'}
             </Button>
           </DialogFooter>

@@ -24,7 +24,7 @@ export const Welcome: React.FC = () => {
           : 'Avatar masculino seleccionado y guardado.'
       );
     } catch {
-      toast.error('No se pudo guardar la seleccion del avatar.');
+      toast.error('No se pudo guardar la selección del avatar.');
     } finally {
       setIsUpdatingAvatar(false);
     }
@@ -44,62 +44,66 @@ export const Welcome: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Bienvenido, {user?.firstName} {user?.lastName}
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Plataforma de gamificacion y experiencias de aprendizaje interactivo.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="px-3 py-1 text-xs font-semibold gap-1.5">
-            <UserCheck className="w-3.5 h-3.5 text-primary" />
-            Rol: {getRoleLabel(user?.role)}
-          </Badge>
-          <Badge variant="success" className="px-3 py-1 text-xs font-semibold">
-            Activo
-          </Badge>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6">
+      <Card className="rounded-xl border-border bg-card shadow-sm">
+        <CardContent className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Bienvenido, {user?.firstName} {user?.lastName}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Plataforma de gamificación y experiencias de aprendizaje interactivo.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="px-2.5 py-1 text-xs font-medium gap-1.5">
+              <UserCheck className="w-3.5 h-3.5 text-muted-foreground" />
+              Rol: {getRoleLabel(user?.role)}
+            </Badge>
+            <Badge variant="success" className="px-2.5 py-1 text-xs font-medium">
+              Activo
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Seccion de Seleccion de Avatar 3D */}
-      <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-        <CardHeader className="flex flex-row items-center gap-3">
-          <div className="p-2.5 bg-amber-500/10 rounded-lg text-amber-500">
-            <UserIcon className="w-5 h-5" />
+      <Card className="rounded-xl border-border bg-card shadow-sm">
+        <CardHeader className="flex flex-row items-center gap-3 border-b border-border pb-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+            <UserIcon className="w-4 h-4" />
           </div>
-          <div>
-            <CardTitle className="text-base">Personalización de Avatar 3D</CardTitle>
-            <CardDescription>
+          <div className="space-y-0.5">
+            <CardTitle className="text-base font-semibold tracking-tight">
+              Personalización de Avatar 3D
+            </CardTitle>
+            <CardDescription className="text-xs">
               Seleccione la apariencia humanoide para su personaje en las partidas multijugador
             </CardDescription>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="pt-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Opcion Avatar Femenino */}
             <div
               onClick={() => handleSelectAvatar('female')}
-              className={`relative cursor-pointer rounded-xl border-2 p-4 transition-all flex flex-col justify-between ${
+              className={`relative cursor-pointer rounded-xl border p-4 transition-all flex flex-col justify-between ${
                 currentAvatar === 'female'
-                  ? 'border-primary bg-primary/5 dark:bg-primary/10 shadow-sm ring-1 ring-primary'
-                  : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50'
+                  ? 'border-primary bg-accent/40 ring-1 ring-primary shadow-sm'
+                  : 'border-border bg-background/50 hover:border-muted-foreground/40 hover:bg-accent/20'
               }`}
             >
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                    <span className="font-semibold text-sm text-foreground">
                       Avatar Femenino
                     </span>
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="secondary" className="text-[10px]">
                       Por defecto
                     </Badge>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-muted-foreground">
                     Modelo estilizado femenino con chaqueta azul y falda oscura.
                   </p>
                 </div>
@@ -110,11 +114,11 @@ export const Welcome: React.FC = () => {
                 )}
               </div>
 
-              {/* Visor 3D Interactivo */}
+              {/* Visor 3D Interactivo (sin modificar) */}
               <ModelPreview modelUrl="/models/pj/female_boddy.glb" className="h-56 my-2" />
 
-              <div className="mt-2 pt-3 border-t border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
-                <span className="text-slate-400 text-[11px] font-mono">female_boddy.glb</span>
+              <div className="mt-2 pt-3 border-t border-border flex justify-between items-center text-xs">
+                <span className="text-muted-foreground text-[11px] font-mono">female_boddy.glb</span>
                 <Button
                   size="sm"
                   variant={currentAvatar === 'female' ? 'default' : 'outline'}
@@ -129,21 +133,21 @@ export const Welcome: React.FC = () => {
             {/* Opcion Avatar Masculino */}
             <div
               onClick={() => handleSelectAvatar('man')}
-              className={`relative cursor-pointer rounded-xl border-2 p-4 transition-all flex flex-col justify-between ${
+              className={`relative cursor-pointer rounded-xl border p-4 transition-all flex flex-col justify-between ${
                 currentAvatar === 'man'
-                  ? 'border-primary bg-primary/5 dark:bg-primary/10 shadow-sm ring-1 ring-primary'
-                  : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50'
+                  ? 'border-primary bg-accent/40 ring-1 ring-primary shadow-sm'
+                  : 'border-border bg-background/50 hover:border-muted-foreground/40 hover:bg-accent/20'
               }`}
             >
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                    <span className="font-semibold text-sm text-foreground">
                       Avatar Masculino
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Modelo estilizado masculino con chaqueta verde oscuro y pantalon.
+                  <p className="text-xs text-muted-foreground">
+                    Modelo estilizado masculino con chaqueta verde oscuro y pantalón.
                   </p>
                 </div>
                 {currentAvatar === 'man' && (
@@ -153,11 +157,11 @@ export const Welcome: React.FC = () => {
                 )}
               </div>
 
-              {/* Visor 3D Interactivo */}
+              {/* Visor 3D Interactivo (sin modificar) */}
               <ModelPreview modelUrl="/models/pj/man_boddy.glb" className="h-56 my-2" />
 
-              <div className="mt-2 pt-3 border-t border-slate-200/60 dark:border-slate-800 flex justify-between items-center text-xs">
-                <span className="text-slate-400 text-[11px] font-mono">man_boddy.glb</span>
+              <div className="mt-2 pt-3 border-t border-border flex justify-between items-center text-xs">
+                <span className="text-muted-foreground text-[11px] font-mono">man_boddy.glb</span>
                 <Button
                   size="sm"
                   variant={currentAvatar === 'man' ? 'default' : 'outline'}
@@ -172,45 +176,43 @@ export const Welcome: React.FC = () => {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-          <CardHeader className="flex flex-row items-center gap-3">
-            <div className="p-2.5 bg-primary/10 rounded-lg text-primary">
-              <Gamepad2 className="w-5 h-5" />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="rounded-xl border-border bg-card shadow-sm">
+          <CardHeader className="flex flex-row items-center gap-3 pb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+              <Gamepad2 className="w-4 h-4" />
             </div>
             <div>
-              <CardTitle className="text-base">Modulo de Partidas y Retos</CardTitle>
-              <CardDescription>Entornos interactivos y gamificados</CardDescription>
+              <CardTitle className="text-base font-semibold tracking-tight">Módulo de Partidas y Retos</CardTitle>
+              <CardDescription className="text-xs">Entornos interactivos y gamificados</CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="text-sm text-slate-600 dark:text-slate-400 space-y-2">
-            <p>
-              El modulo de partidas colaborativas y desafios multijugador se encuentra en fase de preparacion
-              para ser habilitado en las siguientes etapas del proyecto.
+          <CardContent className="text-sm text-muted-foreground space-y-2">
+            <p className="text-xs leading-relaxed">
+              Cree o únase a salas colaborativas por equipos para explorar la Isla del Pantano y competir en el desafío del Circo.
             </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500">
-              Soporte planificado para salas multijugador en tiempo real.
+            <p className="text-[11px] text-muted-foreground/80">
+              Soporte sincronizado para salas multijugador en tiempo real.
             </p>
           </CardContent>
         </Card>
 
-        <Card className="border-slate-200 dark:border-slate-800 shadow-sm">
-          <CardHeader className="flex flex-row items-center gap-3">
-            <div className="p-2.5 bg-primary/10 rounded-lg text-primary">
-              <Sparkles className="w-5 h-5" />
+        <Card className="rounded-xl border-border bg-card shadow-sm">
+          <CardHeader className="flex flex-row items-center gap-3 pb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+              <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <CardTitle className="text-base">Mundo Virtual 3D</CardTitle>
-              <CardDescription>Experiencias inmersivas con Three.js</CardDescription>
+              <CardTitle className="text-base font-semibold tracking-tight">Mundo Virtual 3D</CardTitle>
+              <CardDescription className="text-xs">Experiencias inmersivas con Three.js</CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="text-sm text-slate-600 dark:text-slate-400 space-y-2">
-            <p>
-              Proximamente estara disponible el explorador tridimensional donde podra interactuar
-              con modelos educativos y escenarios virtuales disenados para su aprendizaje.
+          <CardContent className="text-sm text-muted-foreground space-y-2">
+            <p className="text-xs leading-relaxed">
+              Explore escenarios tridimensionales con su avatar personalizado e interactúe con tarjetas educativas en tiempo real.
             </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1">
-              <BookOpen className="w-3.5 h-3.5" /> Arquitectura reservada para Fase 4.
+            <p className="text-[11px] text-muted-foreground/80 flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" /> Estrategia del Océano Azul &bull; UNIAMAZONIA
             </p>
           </CardContent>
         </Card>
