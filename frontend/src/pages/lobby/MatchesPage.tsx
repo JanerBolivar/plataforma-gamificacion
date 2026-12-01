@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { matchService } from '../../services/match.service';
 import { MatchesResponse, MatchLobbyDetails, LobbyTeam } from '../../types/match';
+import { ChatMessagePayload } from '../../types/chat';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,6 +57,7 @@ import {
   AlertCircle,
   Activity,
   Layers,
+  MessageSquare,
 } from 'lucide-react';
 
 export const MatchesPage: React.FC = () => {
@@ -90,6 +92,10 @@ export const MatchesPage: React.FC = () => {
   const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [selectedMatchDetails, setSelectedMatchDetails] = useState<MatchLobbyDetails | null>(null);
+  const [chatLogs, setChatLogs] = useState<ChatMessagePayload[]>([]);
+  const [chatLogsLoading, setChatLogsLoading] = useState<boolean>(false);
+  const [chatLogsSearch, setChatLogsSearch] = useState<string>('');
+  const [chatLogsScopeFilter, setChatLogsScopeFilter] = useState<string>('ALL');
 
   // Filtros de busqueda
   const [historySearch, setHistorySearch] = useState<string>('');
@@ -215,9 +221,24 @@ export const MatchesPage: React.FC = () => {
     setDetailsLoading(true);
     setDetailsError(null);
     setSelectedMatchDetails(null);
+    setChatLogs([]);
+    setChatLogsSearch('');
+    setChatLogsScopeFilter('ALL');
+
+    const canViewChatLogs = user?.role === 'ADMIN' || user?.role === 'TEACHER';
+
     try {
-      const details = await matchService.getMatchLobby(matchId);
+      const detailsPromise = matchService.getMatchLobby(matchId);
+      if (canViewChatLogs) {
+        setChatLogsLoading(true);
+      }
+      const chatPromise = canViewChatLogs
+        ? matchService.getChatLogs(matchId).catch(() => [] as ChatMessagePayload[])
+        : Promise.resolve([] as ChatMessagePayload[]);
+
+      const [details, logs] = await Promise.all([detailsPromise, chatPromise]);
       setSelectedMatchDetails(details);
+      setChatLogs(logs);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setDetailsError(err.message);
@@ -226,6 +247,7 @@ export const MatchesPage: React.FC = () => {
       }
     } finally {
       setDetailsLoading(false);
+      setChatLogsLoading(false);
     }
   };
 
@@ -851,7 +873,23 @@ export const MatchesPage: React.FC = () => {
               <AlertDescription>{detailsError}</AlertDescription>
             </Alert>
           ) : selectedMatchDetails ? (
-            <div className="space-y-5 py-2">
+            <Tabs defaultValue="summary" className="w-full py-2">
+              {(user?.role === 'ADMIN' || user?.role === 'TEACHER') && (
+                <TabsList className="mb-4">
+                  <TabsTrigger value="summary" className="text-xs">
+                    Resumen y Equipos
+                  </TabsTrigger>
+                  <TabsTrigger value="chat" className="text-xs gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    Historial de Chat
+                    <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0">
+                      {chatLogs.length}
+                    </Badge>
+                  </TabsTrigger>
+                </TabsList>
+              )}
+
+              <TabsContent value="summary" className="space-y-5 mt-0">
               {/* Tarjeta de Resumen General */}
               <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-3">
@@ -1091,7 +1129,108 @@ export const MatchesPage: React.FC = () => {
                   </div>
                 </div>
               )}
-            </div>
+              </TabsContent>
+
+              {(user?.role === 'ADMIN' || user?.role === 'TEACHER') && (
+                <TabsContent value="chat" className="space-y-3 mt-0">
+                  <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        placeholder="Buscar por usuario o contenido..."
+                        value={chatLogsSearch}
+                        onChange={(e) => setChatLogsSearch(e.target.value)}
+                        className="h-8 pl-8 text-xs"
+                      />
+                    </div>
+                    <Select value={chatLogsScopeFilter} onValueChange={setChatLogsScopeFilter}>
+                      <SelectTrigger className="h-8 w-full sm:w-[150px] text-xs">
+                        <SelectValue placeholder="Alcance" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ALL">Todos los mensajes</SelectItem>
+                        <SelectItem value="GLOBAL">Isla (Global)</SelectItem>
+                        <SelectItem value="TEAM">Equipo (/team)</SelectItem>
+                        <SelectItem value="PRIVATE">Privado (/msg)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {chatLogsLoading ? (
+                    <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+                      <RefreshCw className="w-5 h-5 animate-spin" />
+                      Cargando mensajes de chat...
+                    </div>
+                  ) : (() => {
+                    const q = chatLogsSearch.trim().toLowerCase();
+                    const filtered = chatLogs.filter((msg) => {
+                      if (chatLogsScopeFilter !== 'ALL' && msg.scope !== chatLogsScopeFilter) {
+                        return false;
+                      }
+                      if (!q) return true;
+                      return (
+                        msg.senderName.toLowerCase().includes(q) ||
+                        (msg.recipientName || '').toLowerCase().includes(q) ||
+                        (msg.teamName || '').toLowerCase().includes(q) ||
+                        msg.content.toLowerCase().includes(q)
+                      );
+                    });
+
+                    if (filtered.length === 0) {
+                      return (
+                        <div className="rounded-lg border border-border bg-muted/20 py-10 text-center text-xs text-muted-foreground">
+                          No hay mensajes registrados con los filtros actuales.
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="rounded-lg border border-border max-h-[380px] overflow-y-auto divide-y divide-border/60">
+                        {filtered.map((msg) => {
+                          const rowTextColor =
+                            msg.scope === 'TEAM'
+                              ? 'text-emerald-400'
+                              : msg.scope === 'PRIVATE'
+                                ? 'text-yellow-400'
+                                : 'text-foreground';
+
+                          return (
+                            <div key={msg.id} className={`px-3 py-2 text-xs space-y-1 ${rowTextColor}`}>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[10px] font-mono text-muted-foreground">
+                                  {new Date(msg.createdAt).toLocaleString()}
+                                </span>
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                  {msg.stage === 'CIRCO' ? 'Circo' : 'Pantano'}
+                                </Badge>
+                                <Badge
+                                  variant="secondary"
+                                  className={`text-[10px] px-1.5 py-0 ${
+                                    msg.scope === 'TEAM'
+                                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                      : msg.scope === 'PRIVATE'
+                                        ? 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30'
+                                        : ''
+                                  }`}
+                                >
+                                  {msg.scope === 'TEAM'
+                                    ? `Equipo${msg.teamName ? `: ${msg.teamName}` : ''}`
+                                    : msg.scope === 'PRIVATE'
+                                      ? `Privado -> ${msg.recipientName || 'Usuario'}`
+                                      : 'Isla'}
+                                </Badge>
+                                <span className="font-semibold">{msg.senderName}</span>
+                              </div>
+                              <p className="text-xs break-words pl-1">{msg.content}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </TabsContent>
+              )}
+            </Tabs>
           ) : null}
 
           <DialogFooter className="border-t border-border pt-3 flex items-center justify-between">

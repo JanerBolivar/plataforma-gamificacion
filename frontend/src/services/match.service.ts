@@ -1,5 +1,6 @@
 import apiClient from '../api/client';
 import { MatchesResponse, MatchLobbyDetails, MatchCollectibleDto } from '../types/match';
+import { ChatMessagePayload } from '../types/chat';
 
 export const matchService = {
   async getMatches(): Promise<MatchesResponse> {
@@ -90,6 +91,13 @@ export const matchService = {
   async regenerateMatchCollectibles(matchId: string): Promise<MatchCollectibleDto[]> {
     const response = await apiClient.post<{ status: string; data: MatchCollectibleDto[] }>(
       `/api/matches/${matchId}/collectibles/regenerate`
+    );
+    return response.data.data;
+  },
+
+  async getChatLogs(matchId: string): Promise<ChatMessagePayload[]> {
+    const response = await apiClient.get<{ status: string; data: ChatMessagePayload[] }>(
+      `/api/matches/${matchId}/chat-logs`
     );
     return response.data.data;
   },
