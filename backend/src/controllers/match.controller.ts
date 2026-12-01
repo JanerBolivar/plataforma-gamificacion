@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { MatchService } from '../services/match.service.js';
+import { prisma } from '../config/prisma.js';
 import { z } from 'zod';
 
 const createMatchSchema = z.object({
@@ -237,6 +238,29 @@ export class MatchController {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Error al cancelar la partida';
       res.status(400).json({ status: 'error', message });
+    }
+  }
+
+  public static async getChatLogs(req: Request, res: Response): Promise<void> {
+    try {
+      if (req.user!.role !== 'ADMIN' && req.user!.role !== 'TEACHER') {
+        res.status(403).json({
+          status: 'error',
+          message: 'No tienes permisos para consultar el historial de chat.',
+        });
+        return;
+      }
+
+      const { id } = req.params;
+      const logs = await prisma.chatMessage.findMany({
+        where: { matchId: id },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      res.status(200).json({ status: 'ok', data: logs });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Error al consultar historial de chat';
+      res.status(500).json({ status: 'error', message });
     }
   }
 }

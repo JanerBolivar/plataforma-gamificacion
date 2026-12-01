@@ -3,6 +3,7 @@ import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { JwtUtils } from '../utils/jwt.utils.js';
 import { CircoRoom } from './CircoRoom.js';
+import { handleRoomChatMessage } from './chatHandler.js';
 import {
   SwampState,
   PlayerSchema,
@@ -576,6 +577,26 @@ export class SwampRoom extends Room<{ state: SwampState }> {
             console.error('[ERROR] Error al persistir swampCompleted en equipo:', err);
           });
       }
+    });
+
+    // 6. Manejo de chat de texto (global de isla, /team y /msg privado) con persistencia en BD
+    this.onMessage('chat_send', (client, data: { content?: string; recipientUserId?: string }) => {
+      const players = Array.from(this.state.players.entries()).map(([sessionId, p]) => ({
+        sessionId,
+        userId: p.userId,
+        name: p.fullName,
+        teamId: p.teamId,
+        teamName: p.teamName,
+      }));
+
+      void handleRoomChatMessage({
+        room: this,
+        client,
+        matchId: this.state.matchId,
+        stage: 'SWAMP',
+        players,
+        data,
+      });
     });
 
     console.log(`[INFO] Sala multijugador SwampRoom creada para la partida ${matchId}.`);

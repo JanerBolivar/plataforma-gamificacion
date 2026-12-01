@@ -51,6 +51,12 @@ enum AvatarGender {
   MALE
 }
 
+enum ChatScope {
+  GLOBAL
+  TEAM
+  PRIVATE
+}
+
 model User {
   id                   String            @id @default(uuid())
   microsoftId          String            @unique
@@ -67,6 +73,8 @@ model User {
   matchParticipations  MatchParticipant[]
   sentInvitations      TeamInvitation[]  @relation("InvitationSender")
   receivedInvitations  TeamInvitation[]  @relation("InvitationReceiver")
+  sentChatMessages     ChatMessage[]     @relation("ChatSender")
+  receivedChatMessages ChatMessage[]     @relation("ChatRecipient")
 }
 
 model Match {
@@ -88,6 +96,7 @@ model Match {
   participants   MatchParticipant[]
   invitations    TeamInvitation[]
   collectibles   MatchCollectible[]
+  chatMessages   ChatMessage[]
 }
 
 model MatchCollectible {
@@ -149,4 +158,26 @@ model TeamInvitation {
   team       Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
   inviter    User             @relation("InvitationSender", fields: [inviterId], references: [id])
   invitee    User             @relation("InvitationReceiver", fields: [inviteeId], references: [id])
+}
+
+model ChatMessage {
+  id            String     @id @default(uuid())
+  matchId       String
+  stage         MatchStage
+  scope         ChatScope
+  senderId      String
+  senderName    String
+  teamId        String?
+  teamName      String?
+  recipientId   String?
+  recipientName String?
+  content       String
+  createdAt     DateTime   @default(now())
+
+  match         Match      @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender        User       @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient     User?      @relation("ChatRecipient", fields: [recipientId], references: [id], onDelete: SetNull)
+
+  @@index([matchId, createdAt])
+  @@index([senderId])
 }

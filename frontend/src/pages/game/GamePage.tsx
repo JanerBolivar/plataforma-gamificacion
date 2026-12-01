@@ -48,6 +48,8 @@ import { toast } from 'sonner';
 import { NetworkManager, TeamLeaderboardEntry } from '../../game/NetworkManager';
 import { Toaster } from '@/components/ui/sonner';
 import { GameAdminPanel, ConnectedUserItem } from '../../components/game/GameAdminPanel';
+import { GameChatHUD, GameChatEntry } from '../../components/game/GameChatHUD';
+import { ChatPlayerOption } from '../../types/chat';
 import {
   GameLeaderboardHUD,
   GameTimerHUD,
@@ -87,6 +89,8 @@ export const GamePage: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [devCoords, setDevCoords] = useState<{ x: number; y: number; z: number } | null>(null);
   const [connectedUsers, setConnectedUsers] = useState<ConnectedUserItem[]>([]);
+  const [chatMessages, setChatMessages] = useState<GameChatEntry[]>([]);
+  const [chatPlayers, setChatPlayers] = useState<ChatPlayerOption[]>([]);
   const isAdmin = user?.role === 'ADMIN';
 
   // Estado exclusivo para el Editor de Mapas en desarrollo
@@ -201,6 +205,11 @@ export const GamePage: React.FC = () => {
   // Manejador de teclado para teclas Alt / M / P / Escape y pantalla completa
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Si el usuario esta en el input del chat y presiona Escape, dejar que el chat se cierre sin abrir el menu
+      if ((e.target as HTMLElement | null)?.dataset?.gameChatInput === 'true' && e.code === 'Escape') {
+        return;
+      }
+
       // No interceptar atajos de menu (M, P, etc.) mientras el usuario escribe en un campo
       if (isEditableKeyboardTarget(e.target) && e.code !== 'Escape') {
         return;
@@ -378,6 +387,24 @@ export const GamePage: React.FC = () => {
       nm.onPortalActivated = (evt) => {
         scene.getSoundManager().playPortalActivatedSound();
         toast.success(`¡El equipo "${evt.teamName}" completo sus 4 cartas y activo el portal dimensional!`);
+      };
+
+      nm.onChatMessage = (msg) => {
+        setChatMessages((prev) => [
+          ...prev.slice(-99),
+          { id: msg.id, kind: 'message', message: msg },
+        ]);
+      };
+
+      nm.onChatError = (errorText) => {
+        setChatMessages((prev) => [
+          ...prev.slice(-99),
+          { id: `err-${Date.now()}-${Math.random()}`, kind: 'error', errorText },
+        ]);
+      };
+
+      nm.onConnectedPlayersChanged = (players) => {
+        setChatPlayers(players);
       };
 
       nm.onTimeExpired = (evt) => {
@@ -1003,6 +1030,19 @@ export const GamePage: React.FC = () => {
       {/* Indicador de Coordenadas del Jugador en el Mapa */}
       {!loadingAssets && (
         <GameCoordinatesHUD coords={devCoords} />
+      )}
+
+      {/* Chat de texto en tiempo real (Enter para escribir, /team y /msg) */}
+      {!loadingAssets && (
+        <GameChatHUD
+          messages={chatMessages}
+          players={chatPlayers}
+          currentUserId={user?.id}
+          disabled={isMenuOpen}
+          onSendMessage={(content, recipientUserId) => {
+            networkManagerRef.current?.sendChatMessage(content, recipientUserId);
+          }}
+        />
       )}
 
       {/* Modal / Menu de Opciones al Presionar Alt / M */}

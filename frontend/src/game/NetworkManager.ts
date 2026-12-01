@@ -1,4 +1,5 @@
 import { Client, Room, getStateCallbacks } from '@colyseus/sdk';
+import { ChatMessagePayload, ChatPlayerOption } from '../types/chat';
 
 export interface RemotePlayerState {
   userId: string;
@@ -79,6 +80,9 @@ export class NetworkManager {
   public onSessionTerminated?: (event: SessionTerminatedEvent) => void;
   public onConnected?: (sessionId: string) => void;
   public onDisconnect?: () => void;
+  public onChatMessage?: (msg: ChatMessagePayload) => void;
+  public onChatError?: (message: string) => void;
+  public onConnectedPlayersChanged?: (players: ChatPlayerOption[]) => void;
 
   constructor() {
     const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:4000';
@@ -172,6 +176,7 @@ export class NetworkManager {
       if (this.onPlayerJoined) {
         this.onPlayerJoined(sessionId, playerData);
       }
+      this.emitConnectedPlayers();
 
       $(player).onChange(() => {
         if (sessionId === this.mySessionId) return;
@@ -224,6 +229,7 @@ export class NetworkManager {
     $((this.room.state as any).players).onRemove((_player: any, sessionId: string) => {
       knownSessionIds.delete(sessionId);
       this.connectedPlayersMap.delete(sessionId);
+      this.emitConnectedPlayers();
       if (sessionId === this.mySessionId) return;
       if (this.onPlayerLeft) {
         this.onPlayerLeft(sessionId);
@@ -376,6 +382,18 @@ export class NetworkManager {
       }
     });
 
+    this.room.onMessage('chat_message', (msg: ChatMessagePayload) => {
+      if (this.onChatMessage) {
+        this.onChatMessage(msg);
+      }
+    });
+
+    this.room.onMessage('chat_error', (msg: { message: string }) => {
+      if (this.onChatError && msg?.message) {
+        this.onChatError(msg.message);
+      }
+    });
+
     this.room.onLeave(() => {
       console.log('[INFO] Desconectado de la sala Colyseus.');
       if (!this.isDisposed && this.onDisconnect) {
@@ -425,6 +443,38 @@ export class NetworkManager {
     this.room.send('collect', { collectibleId });
   }
 
+  /**
+   * Envia un mensaje de chat (global, /team o /msg) a la sala.
+   */
+  public sendChatMessage(content: string, recipientUserId?: string): void {
+    if (!this.room || this.isDisposed) return;
+    this.room.send('chat_send', { content, recipientUserId });
+  }
+
+  /**
+   * Retorna la lista deduplicada de jugadores remotos conectados para sugerencias de /msg.
+   */
+  public getConnectedPlayers(): ChatPlayerOption[] {
+    const byUserId = new Map<string, ChatPlayerOption>();
+    for (const player of this.connectedPlayersMap.values()) {
+      if (!player.userId || byUserId.has(player.userId)) continue;
+      byUserId.set(player.userId, {
+        userId: player.userId,
+        name: player.fullName,
+        teamId: player.teamId,
+        teamName: player.teamName,
+        teamColor: player.teamColor,
+      });
+    }
+    return Array.from(byUserId.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private emitConnectedPlayers(): void {
+    if (this.onConnectedPlayersChanged) {
+      this.onConnectedPlayersChanged(this.getConnectedPlayers());
+    }
+  }
+
   public leave(): void {
     this.isDisposed = true;
 
@@ -442,6 +492,9 @@ export class NetworkManager {
     this.onSessionTerminated = undefined;
     this.onConnected = undefined;
     this.onDisconnect = undefined;
+    this.onChatMessage = undefined;
+    this.onChatError = undefined;
+    this.onConnectedPlayersChanged = undefined;
 
     this.connectedPlayersMap.clear();
 

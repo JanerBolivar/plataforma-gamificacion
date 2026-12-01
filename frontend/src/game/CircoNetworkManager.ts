@@ -1,4 +1,5 @@
 import { Client, Room, getStateCallbacks } from '@colyseus/sdk';
+import { ChatMessagePayload, ChatPlayerOption } from '../types/chat';
 
 export interface RemoteCircoPlayer {
   userId: string;
@@ -151,6 +152,9 @@ export class CircoNetworkManager {
   public onPlayerJoined?: (sessionId: string, player: RemoteCircoPlayer) => void;
   public onPlayerLeft?: (sessionId: string) => void;
   public onPlayerMoved?: (sessionId: string, player: RemoteCircoPlayer) => void;
+  public onChatMessage?: (msg: ChatMessagePayload) => void;
+  public onChatError?: (message: string) => void;
+  public onConnectedPlayersChanged?: (players: ChatPlayerOption[]) => void;
 
   public onSeatClaimed?: (payload: { teamId: string; teamName: string; seat: number; representativeName: string }) => void;
   public onRouletteSpun?: (payload: { teamName: string; targetRotationY: number; cardType: string }) => void;
@@ -354,6 +358,14 @@ export class CircoNetworkManager {
       if (this.onErrorReceived) this.onErrorReceived(payload.message);
     });
 
+    room.onMessage('chat_message', (msg: ChatMessagePayload) => {
+      if (this.onChatMessage) this.onChatMessage(msg);
+    });
+
+    room.onMessage('chat_error', (msg: { message: string }) => {
+      if (this.onChatError && msg?.message) this.onChatError(msg.message);
+    });
+
     // 1. Sincronizacion de jugadores remotos
     const knownSessionIds = new Set<string>();
 
@@ -380,6 +392,7 @@ export class CircoNetworkManager {
       if (this.onPlayerJoined) {
         this.onPlayerJoined(sessionId, playerData);
       }
+      this.emitConnectedPlayers();
 
       $(player).onChange(() => {
         if (sessionId === this.mySessionId) return;
@@ -431,6 +444,7 @@ export class CircoNetworkManager {
     $((room.state as any).players).onRemove((_player: any, sessionId: string) => {
       knownSessionIds.delete(sessionId);
       this.connectedPlayersMap.delete(sessionId);
+      this.emitConnectedPlayers();
       if (sessionId === this.mySessionId) return;
       if (this.onPlayerLeft) {
         this.onPlayerLeft(sessionId);
@@ -579,6 +593,32 @@ export class CircoNetworkManager {
     this.room.send('submit_shark_target', { targetTeamId });
   }
 
+  public sendChatMessage(content: string, recipientUserId?: string): void {
+    if (!this.room || this.isDisposed) return;
+    this.room.send('chat_send', { content, recipientUserId });
+  }
+
+  public getConnectedPlayers(): ChatPlayerOption[] {
+    const byUserId = new Map<string, ChatPlayerOption>();
+    for (const player of this.connectedPlayersMap.values()) {
+      if (!player.userId || byUserId.has(player.userId)) continue;
+      byUserId.set(player.userId, {
+        userId: player.userId,
+        name: player.fullName,
+        teamId: player.teamId,
+        teamName: player.teamName,
+        teamColor: player.teamColor,
+      });
+    }
+    return Array.from(byUserId.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private emitConnectedPlayers(): void {
+    if (this.onConnectedPlayersChanged) {
+      this.onConnectedPlayersChanged(this.getConnectedPlayers());
+    }
+  }
+
   public sendMove(x: number, y: number, z: number, ry: number, animState: string): void {
     this.sendPlayerPosition(x, y, z, ry, animState);
   }
@@ -679,6 +719,9 @@ export class CircoNetworkManager {
     this.onMatchTerminated = undefined;
     this.onSessionTerminated = undefined;
     this.onErrorReceived = undefined;
+    this.onChatMessage = undefined;
+    this.onChatError = undefined;
+    this.onConnectedPlayersChanged = undefined;
 
     this.connectedPlayersMap.clear();
 

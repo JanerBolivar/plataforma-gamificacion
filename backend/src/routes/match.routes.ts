@@ -26,5 +26,6 @@ router.post('/:id/invitations/:invitationId/respond', MatchController.respondInv
 router.post('/:id/start', MatchController.startMatch);
 router.post('/:id/finish', MatchController.finishMatch);
 router.post('/:id/cancel', MatchController.cancelMatch);
+router.get('/:id/chat-logs', MatchController.getChatLogs);
 
 export default router;

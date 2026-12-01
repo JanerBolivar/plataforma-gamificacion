@@ -5,6 +5,7 @@ import { prisma } from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { JwtUtils } from '../utils/jwt.utils.js';
 import { SwampRoom } from './SwampRoom.js';
+import { handleRoomChatMessage } from './chatHandler.js';
 import {
   CircoState,
   PlayerSchema,
@@ -679,6 +680,26 @@ export class CircoRoom extends Room<{ state: CircoState }> {
   }
 
   private setupMessageHandlers(): void {
+    // 0. Chat de texto (global de isla, /team y /msg privado) con persistencia en BD
+    this.onMessage('chat_send', (client, data: { content?: string; recipientUserId?: string }) => {
+      const players = Array.from(this.state.players.entries()).map(([sessionId, p]) => ({
+        sessionId,
+        userId: p.userId,
+        name: p.fullName,
+        teamId: p.teamId,
+        teamName: p.teamName,
+      }));
+
+      void handleRoomChatMessage({
+        room: this,
+        client,
+        matchId: this.state.matchId,
+        stage: 'CIRCO',
+        players,
+        data,
+      });
+    });
+
     // 1. Reclamar puesto en el atril (Fase SELECTING_PODIUMS)
     this.onMessage('claim_seat', async (client, data: { seat: number }) => {
       const auth = client.auth as AuthContext;

@@ -57,6 +57,8 @@ import {
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { GameAdminPanel, ConnectedUserItem } from '../../components/game/GameAdminPanel';
+import { GameChatHUD, GameChatEntry } from '../../components/game/GameChatHUD';
+import { ChatPlayerOption } from '../../types/chat';
 
 export const CircoPage: React.FC = () => {
   const { matchId } = useParams<{ matchId: string }>();
@@ -75,6 +77,8 @@ export const CircoPage: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [playerCoords, setPlayerCoords] = useState<{ x: number; y: number; z: number } | null>(null);
   const [connectedUsers, setConnectedUsers] = useState<ConnectedUserItem[]>([]);
+  const [chatMessages, setChatMessages] = useState<GameChatEntry[]>([]);
+  const [chatPlayers, setChatPlayers] = useState<ChatPlayerOption[]>([]);
   const isAdmin = user?.role === 'ADMIN';
 
   // Estados de carga de assets 3D
@@ -302,6 +306,11 @@ export const CircoPage: React.FC = () => {
   // Manejar teclado para pausa, interaccion E y deseleccion en editor
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Si el usuario esta en el input del chat y presiona Escape, dejar que el chat se cierre sin abrir el menu
+      if ((e.target as HTMLElement | null)?.dataset?.gameChatInput === 'true' && e.code === 'Escape') {
+        return;
+      }
+
       // No interceptar atajos de interaccion o menu (E, M, P, etc.) mientras se escribe en un campo
       if (isEditableKeyboardTarget(e.target) && e.code !== 'Escape') {
         return;
@@ -678,6 +687,24 @@ export const CircoPage: React.FC = () => {
 
     nm.onErrorReceived = (msg) => {
       toast.error(msg);
+    };
+
+    nm.onChatMessage = (msg) => {
+      setChatMessages((prev) => [
+        ...prev.slice(-99),
+        { id: msg.id, kind: 'message', message: msg },
+      ]);
+    };
+
+    nm.onChatError = (errorText) => {
+      setChatMessages((prev) => [
+        ...prev.slice(-99),
+        { id: `err-${Date.now()}-${Math.random()}`, kind: 'error', errorText },
+      ]);
+    };
+
+    nm.onConnectedPlayersChanged = (players) => {
+      setChatPlayers(players);
     };
 
     nm.joinMatch(matchId).catch((err) => {
@@ -1542,6 +1569,19 @@ export const CircoPage: React.FC = () => {
       {/* Coordenadas en esquina inferior izquierda */}
       {!loadingAssets && (
         <GameCoordinatesHUD coords={playerCoords} />
+      )}
+
+      {/* Chat de texto en tiempo real (Enter para escribir, /team y /msg) */}
+      {!loadingAssets && (
+        <GameChatHUD
+          messages={chatMessages}
+          players={chatPlayers}
+          currentUserId={user?.id}
+          disabled={isMenuOpen || !!activeQuestion || !!guessItOrderPrompt || !!guessItAnswerPrompt || !!sharkSelectTargetPrompt}
+          onSendMessage={(content, recipientUserId) => {
+            networkManagerRef.current?.sendChatMessage(content, recipientUserId);
+          }}
+        />
       )}
 
       {/* Panel de Administrador flotante (solo usuarios con rol ADMIN) */}
