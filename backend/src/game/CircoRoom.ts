@@ -125,7 +125,7 @@ export class CircoRoom extends Room<{ state: CircoState }> {
   public maxClients = 36;
   private timerInterval?: Delayed;
   private questionTimerInterval?: Delayed;
-  private podiumTimerInterval?: Delayed;
+  private podiumTimerInterval?: ReturnType<typeof setInterval>;
   private questionsBank: QuestionData[] = [];
   private usedQuestionIds: Set<number> = new Set();
   private currentActiveQuestionId: number | null = null;
@@ -605,20 +605,31 @@ export class CircoRoom extends Room<{ state: CircoState }> {
       placements,
     });
 
-    // Iniciar temporizador regresivo de 2 minutos (120 segundos) en tarima
-    this.podiumTimerInterval?.clear();
-    this.podiumTimerInterval = this.clock.setInterval(async () => {
+    // Iniciar temporizador regresivo de 2 minutos (120 segundos) en tarima usando setInterval nativo
+    if (this.podiumTimerInterval) {
+      clearInterval(this.podiumTimerInterval);
+      this.podiumTimerInterval = undefined;
+    }
+    this.podiumTimerInterval = setInterval(() => {
       if (this.state.phase !== 'PODIUM') {
-        this.podiumTimerInterval?.clear();
+        if (this.podiumTimerInterval) {
+          clearInterval(this.podiumTimerInterval);
+          this.podiumTimerInterval = undefined;
+        }
         return;
       }
 
       if (this.state.podiumTimeRemaining > 0) {
         this.state.podiumTimeRemaining -= 1;
+        this.broadcast('podium_tick', {
+          podiumTimeRemaining: this.state.podiumTimeRemaining,
+        });
       } else {
-        this.podiumTimerInterval?.clear();
-        this.podiumTimerInterval = undefined;
-        await this.finishMatchPermanently();
+        if (this.podiumTimerInterval) {
+          clearInterval(this.podiumTimerInterval);
+          this.podiumTimerInterval = undefined;
+        }
+        void this.finishMatchPermanently();
       }
     }, 1000);
   }
@@ -1704,7 +1715,14 @@ export class CircoRoom extends Room<{ state: CircoState }> {
     console.log(`[INFO] Desechando CircoRoom para la partida ${this.state.matchId}`);
     this.timerInterval?.clear();
     this.questionTimerInterval?.clear();
-    this.podiumTimerInterval?.clear();
+    if (this.podiumTimerInterval) {
+      clearInterval(this.podiumTimerInterval);
+      this.podiumTimerInterval = undefined;
+    }
+    // Si todos los jugadores salieron durante la premiacion en tarima, asegurar el cierre en BD
+    if (this.state.phase === 'PODIUM') {
+      void this.finishMatchPermanently();
+    }
     CircoRoom.activeRoomsByMatchId.delete(this.state.matchId);
   }
 }

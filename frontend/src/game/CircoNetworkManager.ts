@@ -326,6 +326,12 @@ export class CircoNetworkManager {
       if (this.onPodiumStarted) this.onPodiumStarted(payload);
     });
 
+    room.onMessage('podium_tick', (payload: { podiumTimeRemaining: number }) => {
+      if (typeof payload?.podiumTimeRemaining === 'number' && this.onPodiumTimeRemainingChanged) {
+        this.onPodiumTimeRemainingChanged(payload.podiumTimeRemaining);
+      }
+    });
+
     room.onMessage('turn_changed', (payload) => {
       if (this.onCurrentTurnChanged) this.onCurrentTurnChanged(payload.currentTurnSeat);
     });

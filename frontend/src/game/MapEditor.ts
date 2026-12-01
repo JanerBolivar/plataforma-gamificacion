@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { WorldBuilder } from './WorldBuilder';
 import { MapObjectDefinition, MapObjectCategory } from '../types/map';
+import { isEditableKeyboardTarget } from '../utils/keyboard';
 
 /**
  * Gestor del editor de mapa interactivo para entorno de desarrollo (F2, gizmos y guardado).
@@ -115,6 +116,10 @@ export class MapEditor {
   }
 
   private onKeyDown(e: KeyboardEvent): void {
+    if (isEditableKeyboardTarget(e.target)) {
+      return;
+    }
+
     if (e.code === 'F2') {
       e.preventDefault();
       this.toggleActive();

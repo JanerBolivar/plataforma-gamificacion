@@ -6,6 +6,7 @@ import { matchService } from '../../services/match.service';
 import { MatchLobbyDetails } from '../../types/match';
 import { SwampScene } from '../../game/SwampScene';
 import { MapObjectDefinition } from '../../types/map';
+import { isEditableKeyboardTarget } from '../../utils/keyboard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -200,6 +201,11 @@ export const GamePage: React.FC = () => {
   // Manejador de teclado para teclas Alt / M / P / Escape y pantalla completa
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // No interceptar atajos de menu (M, P, etc.) mientras el usuario escribe en un campo
+      if (isEditableKeyboardTarget(e.target) && e.code !== 'Escape') {
+        return;
+      }
+
       // Si presiona Escape y el editor esta activo con objeto seleccionado, deseleccionar
       if (e.code === 'Escape') {
         if (isEditorActive && selectedObjectDef) {

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
+import { isEditableKeyboardTarget } from '../../utils/keyboard';
 import {
   ShieldAlert,
   Users,
@@ -122,12 +123,8 @@ export const GameAdminPanel: React.FC<GameAdminPanelProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignorar si el usuario esta escribiendo en un input, textarea o select
-      const target = e.target as HTMLElement | null;
-      if (target) {
-        const tag = target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
-          return;
-        }
+      if (isEditableKeyboardTarget(e.target)) {
+        return;
       }
 
       if (e.key === '.' || e.code === 'Period') {

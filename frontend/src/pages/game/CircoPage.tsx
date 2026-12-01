@@ -14,6 +14,7 @@ import {
 import { matchService } from '../../services/match.service';
 import { MatchLobbyDetails } from '../../types/match';
 import { MapObjectDefinition } from '../../types/map';
+import { isEditableKeyboardTarget } from '../../utils/keyboard';
 import {
   GameLeaderboardHUD,
   GameCoordinatesHUD,
@@ -301,6 +302,11 @@ export const CircoPage: React.FC = () => {
   // Manejar teclado para pausa, interaccion E y deseleccion en editor
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // No interceptar atajos de interaccion o menu (E, M, P, etc.) mientras se escribe en un campo
+      if (isEditableKeyboardTarget(e.target) && e.code !== 'Escape') {
+        return;
+      }
+
       // Tecla E para interaccion contextual
       if (e.code === 'KeyE' && !isMenuOpen && !isEditorActive && !activeQuestion && !guessItOrderPrompt && !guessItAnswerPrompt && !sharkSelectTargetPrompt) {
         if (currentInteractableRef.current) {
@@ -877,6 +883,15 @@ export const CircoPage: React.FC = () => {
     const t = teams.find((team) => team.seat === currentTurnSeat);
     return t ? t.name : `Puesto ${currentTurnSeat}`;
   }, [teams, currentTurnSeat]);
+
+  // Respaldo local de cuenta regresiva durante la premiacion (sincronizado con podium_tick del servidor)
+  useEffect(() => {
+    if (phase !== 'PODIUM') return;
+    const interval = setInterval(() => {
+      setPodiumTimeRemaining((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [phase]);
 
   // Mensaje de cabecera en el temporizador
   const timerLabel = useMemo(() => {

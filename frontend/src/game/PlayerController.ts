@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Capsule } from 'three/examples/jsm/math/Capsule.js';
 import { AudioManager, FootstepSurface } from './AudioManager';
+import { isEditableKeyboardTarget } from '../utils/keyboard';
 
 const DEV_PLAYER_POS_STORAGE_KEY = 'gamificacion_dev_player_pos';
 
@@ -78,6 +79,7 @@ export class PlayerController {
   private boundOnKeyUp: (e: KeyboardEvent) => void;
   private boundOnMouseMove: (e: MouseEvent) => void;
   private boundOnPointerLockChange: () => void;
+  private boundOnWindowBlur: () => void;
 
   public onInteractPressed?: () => void;
 
@@ -96,6 +98,7 @@ export class PlayerController {
     this.boundOnKeyUp = this.onKeyUp.bind(this);
     this.boundOnMouseMove = this.onMouseMove.bind(this);
     this.boundOnPointerLockChange = this.onPointerLockChange.bind(this);
+    this.boundOnWindowBlur = this.clearKeys.bind(this);
 
     if (import.meta.env.DEV) {
       this.hasLoadedDevPosition = this.loadDevPosition();
@@ -202,6 +205,7 @@ export class PlayerController {
   private attachEventListeners(): void {
     window.addEventListener('keydown', this.boundOnKeyDown);
     window.addEventListener('keyup', this.boundOnKeyUp);
+    window.addEventListener('blur', this.boundOnWindowBlur);
     document.addEventListener('mousemove', this.boundOnMouseMove);
     document.addEventListener('pointerlockchange', this.boundOnPointerLockChange);
 
@@ -235,7 +239,19 @@ export class PlayerController {
     this.isLocked = document.pointerLockElement === this.domElement;
   }
 
+  private clearKeys(): void {
+    for (const code of Object.keys(this.keys)) {
+      this.keys[code] = false;
+    }
+    this.isRunning = false;
+  }
+
   private onKeyDown(e: KeyboardEvent): void {
+    if (isEditableKeyboardTarget(e.target)) {
+      this.clearKeys();
+      return;
+    }
+
     this.audioManager?.resume();
     if (this.keys[e.code] !== undefined) {
       this.keys[e.code] = true;
@@ -355,6 +371,11 @@ export class PlayerController {
     const prevX = this.position.x;
     const prevZ = this.position.z;
     const prevGrounded = this.isGrounded;
+
+    // Si hay un campo de texto enfocado, limpiar teclas para no mover al avatar al escribir
+    if (isEditableKeyboardTarget(null)) {
+      this.clearKeys();
+    }
 
     // Detectar si el jugador corre con Shift
     this.isRunning = this.keys.ShiftLeft || this.keys.ShiftRight;
@@ -546,6 +567,7 @@ export class PlayerController {
   public dispose(): void {
     window.removeEventListener('keydown', this.boundOnKeyDown);
     window.removeEventListener('keyup', this.boundOnKeyUp);
+    window.removeEventListener('blur', this.boundOnWindowBlur);
     document.removeEventListener('mousemove', this.boundOnMouseMove);
     document.removeEventListener('pointerlockchange', this.boundOnPointerLockChange);
   }
